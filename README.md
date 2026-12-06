@@ -21,4 +21,4 @@ Raccourcis : taper pour chercher, ↑/↓ pour choisir, Entrée pour imprimer, �
 
 ## Déploiement
 
-Site statique sans build : sur Vercel, « Add New → Project », importer ce dépôt, preset « Other », déployer.
+Site statique sans build : sur Vercel, « Add New → Project », importer ce dépôt (`export-client`), preset « Other », déployer.
