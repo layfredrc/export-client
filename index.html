@@ -126,7 +126,8 @@
   const FIELDS = ['prenom','nom','tel','email','adresse','ville','cp','commentaire'];
 
   let clients = load(KEY_C, []);
-  let settings = Object.assign({ name:'', lines:'', footer:'Merci et bon appétit !', width:'80', font:'12', logo:'', date:true }, load(KEY_S, {}));
+  let settings = Object.assign({ name:'Baan Thai 88', lines:'', footer:'Merci et bon appétit !', width:'80', font:'12', logo:'', date:true }, load(KEY_S, {}));
+  if (!settings.name) settings.name = 'Baan Thai 88';
   let filtered = [], selIdx = 0, current = null, pendingImport = null;
 
   function load(k, d){ try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }
@@ -383,7 +384,7 @@
 
   applyPageSize();
   runSearch();
-  if (!settings.name) setTimeout(() => toast('Pensez à renseigner l\'entête société (bouton « Entête & ticket »)'), 600);
+  if (!settings.lines) setTimeout(() => toast('Pensez à compléter l\'entête (adresse, téléphone) : bouton « Entête & ticket »'), 600);
 })();
 </script>
 </body>
