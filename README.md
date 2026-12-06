@@ -1,29 +1,43 @@
-# Répertoire clients
+# Répertoire clients · Baan Thai
 
-Petite appli web (un seul fichier `index.html`) pour un restaurant :
+Appli web pour retrouver un client en quelques touches et imprimer son ticket sur l'imprimante thermique (Epson TM-T20, TM-m30…, rouleau 80 ou 58 mm).
 
-- import des clients depuis un CSV (séparateur `;` ou `,`, UTF-8 ou Windows-1252)
-- recherche instantanée par nom, téléphone (tous formats), rue, ville ou commentaire
-- fiche client modifiable, ajout et suppression
-- impression d'un ticket client avec l'entête de la société (logo facultatif) sur une imprimante thermique 80 mm ou 58 mm (Epson TM-T20, TM-m30…)
-- export CSV pour la sauvegarde
-
-Déployée sur Vercel, l'appli enregistre les clients et l'entête dans une base Postgres partagée : tous les postes voient la même liste, protégée par un mot de passe. Ouverte en local (`index.html`), elle fonctionne seule avec les données du navigateur.
+- **Recherche instantanée** par nom, téléphone (tous formats : `06…`, `+33 6…`), rue, ville ou commentaire, sans tenir compte des accents ; les clients récents en premier.
+- **Fiche client** : appel en un clic, adresse ouverte dans Google Maps, commentaire permanent (code, étage…) mis en avant.
+- **Ticket** : entête société (logo, adresse), aperçu en direct, note pour ce ticket seulement ; la page imprimée fait exactement la taille du rouleau.
+- **Import CSV** (glisser-déposer, aperçu, ajout/mise à jour ou remplacement) et **export CSV**.
+- **Base partagée** (Postgres) protégée par mot de passe : tous les postes voient la même liste, mise à jour toutes les 30 s.
 
 Aucun fichier client ne doit être ajouté à ce dépôt (`*.csv` est ignoré).
 
 ## Utilisation
 
-1. Ouvrir le site (ou `index.html` en local) dans Chrome ou Edge.
-2. « Importer CSV » puis « Remplacer tout ».
-3. « Entête & ticket » : nom, adresse, pied de ticket.
-4. Au premier ticket, choisir l'imprimante Epson, **Marges : aucune**, décocher « En-têtes et pieds de page ».
+- Taper dans la recherche (`/` ou `Ctrl+K` pour y revenir), `↑`/`↓` pour choisir, **`Entrée` pour imprimer**.
+- `Ctrl+Entrée` imprime depuis la note du ticket ; `n` crée un nouveau client ; `Échap` efface la recherche.
+- À la première impression, choisir l'imprimante Epson dans « Destination », **Marges : aucune**, mise à l'échelle 100 %.
 
-Raccourcis : taper pour chercher, ↑/↓ pour choisir, Entrée pour imprimer, Échap pour effacer.
+## Sur iPad
+
+- Ouvrir le site dans Safari → bouton Partager → **Sur l'écran d'accueil** : l'appli s'ouvre en plein écran avec l'icône Baan Thai.
+- Interface pensée pour le tactile : boutons de 44 px minimum, champs en 16 px (pas de zoom de Safari), liste et fiche côte à côte en portrait, aperçu du ticket en plus en paysage.
+- L'impression passe par AirPrint : l'imprimante Epson doit être compatible AirPrint (ex. TM-m30II/III, TM-T88VII) et sur le même réseau Wi-Fi que l'iPad.
+
+## Développement
+
+Vite + React + TypeScript + Tailwind CSS v4 + [shadcn/ui](https://ui.shadcn.com) (composants dans `src/components/ui`, configuration dans `components.json`).
+
+```bash
+npm install
+DATABASE_URL=postgres://… APP_PASSWORD=… npm run dev   # appli + routes /api en local
+npm test                                              # tests de la recherche et du CSV
+npm run build
+```
+
+Sans `DATABASE_URL`, l'appli tourne en mode « ce poste uniquement » (données dans le navigateur).
 
 ## Déploiement (Vercel)
 
-1. Vercel → **Add New → Project** → importer ce dépôt, preset **Other**, sans commande de build.
+1. Vercel → **Add New → Project** → importer ce dépôt. Les réglages de build viennent de `vercel.json` (Vite, sortie `dist`).
 2. Dans le projet : **Storage → Create Database → Neon (Postgres)** → la connecter au projet. Vercel ajoute la variable `DATABASE_URL` tout seul.
 3. **Settings → Environment Variables** : ajouter `APP_PASSWORD` = le mot de passe de l'équipe.
 4. **Deployments → Redeploy**.
