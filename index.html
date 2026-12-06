@@ -126,7 +126,7 @@
   const FIELDS = ['prenom','nom','tel','email','adresse','ville','cp','commentaire'];
 
   let clients = load(KEY_C, []);
-  let settings = Object.assign({ name:'Baan Thai 88', lines:'', footer:'Merci et bon appétit !', width:'80', font:'12', logo:'', date:true }, load(KEY_S, {}));
+  let settings = Object.assign({ name:'Baan Thai 88', lines:'33 av. du Général de Gaulle\n77610 Fontenay-Trésigny', footer:'Merci et bon appétit !', width:'80', font:'12', logo:'logo.png', date:true }, load(KEY_S, {}));
   if (!settings.name) settings.name = 'Baan Thai 88';
   let filtered = [], selIdx = 0, current = null, pendingImport = null;
 
