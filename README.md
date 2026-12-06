@@ -8,7 +8,9 @@ Petite appli web (un seul fichier `index.html`) pour un restaurant :
 - impression d'un ticket client avec l'entête de la société (logo facultatif) sur une imprimante thermique 80 mm ou 58 mm (Epson TM-T20, TM-m30…)
 - export CSV pour la sauvegarde
 
-Les données restent dans le navigateur (`localStorage`) : rien n'est envoyé sur Internet, et aucun fichier client ne doit être ajouté à ce dépôt (`*.csv` est ignoré).
+Déployée sur Vercel, l'appli enregistre les clients et l'entête dans une base Postgres partagée : tous les postes voient la même liste, protégée par un mot de passe. Ouverte en local (`index.html`), elle fonctionne seule avec les données du navigateur.
+
+Aucun fichier client ne doit être ajouté à ce dépôt (`*.csv` est ignoré).
 
 ## Utilisation
 
@@ -19,6 +21,24 @@ Les données restent dans le navigateur (`localStorage`) : rien n'est envoyé su
 
 Raccourcis : taper pour chercher, ↑/↓ pour choisir, Entrée pour imprimer, Échap pour effacer.
 
-## Déploiement
+## Déploiement (Vercel)
 
-Site statique sans build : sur Vercel, « Add New → Project », importer ce dépôt (`export-client`), preset « Other », déployer.
+1. Vercel → **Add New → Project** → importer ce dépôt, preset **Other**, sans commande de build.
+2. Dans le projet : **Storage → Create Database → Neon (Postgres)** → la connecter au projet. Vercel ajoute la variable `DATABASE_URL` tout seul.
+3. **Settings → Environment Variables** : ajouter `APP_PASSWORD` = le mot de passe de l'équipe.
+4. **Deployments → Redeploy**.
+5. Ouvrir le site, saisir le mot de passe, puis « Importer CSV » une seule fois : la liste est dans la base.
+
+Les tables sont créées automatiquement au premier appel.
+
+## API
+
+Toutes les routes demandent l'en-tête `x-app-password`.
+
+| Route | Rôle |
+|---|---|
+| `GET /api/data` | tous les clients + réglages de l'entête |
+| `PUT /api/clients` | crée ou met à jour un client |
+| `DELETE /api/clients?id=…` | supprime un client |
+| `POST /api/import` | `{ mode: "replace" \| "merge", clients }` |
+| `PUT /api/settings` | enregistre l'entête et les réglages du ticket |

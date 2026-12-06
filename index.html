@@ -42,6 +42,9 @@
   .hint { color:var(--muted); font-size:.85rem; }
   .toast { position:fixed; bottom:1rem; left:50%; transform:translateX(-50%); background:#1d1d1b; color:#fff; padding:.6rem 1rem; border-radius:8px; opacity:0; transition:opacity .2s; pointer-events:none; }
   .toast.on { opacity:1; }
+  .mode { margin-left:.6rem; font-size:.8rem; color:var(--muted); white-space:nowrap; }
+  .mode.on { color:#2e7d4f; }
+  input[type=password] { width:100%; font:inherit; padding:.6rem; border:1px solid var(--line); border-radius:8px; }
   kbd { font:inherit; font-size:.8rem; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 .3rem; background:#fff; }
 
   /* ---------- Ticket ---------- */
@@ -68,7 +71,7 @@
 
 <header class="bar">
   <h1>Répertoire clients</h1>
-  <span class="count" id="count"></span>
+  <span class="count"><span id="count"></span> <span id="mode" class="mode"></span></span>
   <button id="btnNew">+ Nouveau client</button>
   <button id="btnImport">Importer CSV</button>
   <button id="btnExport">Exporter CSV</button>
@@ -117,6 +120,17 @@
   <p class="hint">« Ajouter / mettre à jour » garde vos clients existants et met à jour ceux qui ont le même ID ou le même téléphone.</p>
 </dialog>
 
+<dialog id="dlgLogin">
+  <form id="loginForm">
+    <h3>Répertoire clients</h3>
+    <label for="loginPw">Mot de passe</label>
+    <input type="password" id="loginPw" autocomplete="current-password" required>
+    <p class="hint" id="loginErr" aria-live="polite"></p>
+    <div class="actions"><span class="spacer"></span><button class="primary" type="submit">Se connecter</button></div>
+    <p class="hint">Le mot de passe est retenu sur ce poste.</p>
+  </form>
+</dialog>
+
 <div id="ticket"></div>
 <div class="toast" id="toast"></div>
 
@@ -126,15 +140,77 @@
   const $ = s => document.querySelector(s);
   const FIELDS = ['prenom','nom','tel','email','adresse','ville','cp','commentaire'];
 
+  const KEY_PW = 'repclients.password.v1';
+  const DEFAULTS = { name:'Baan Thai 88', lines:'33 av. du Général de Gaulle\n77610 Fontenay-Trésigny', footer:'Merci et bon appétit !', width:'80', font:'12', logo:'logo.png', date:true };
   let clients = load(KEY_C, []);
-  let settings = Object.assign({ name:'Baan Thai 88', lines:'33 av. du Général de Gaulle\n77610 Fontenay-Trésigny', footer:'Merci et bon appétit !', width:'80', font:'12', logo:'logo.png', date:true }, load(KEY_S, {}));
-  if (!settings.name) settings.name = 'Baan Thai 88';
+  let settings = withDefaults(load(KEY_S, {}));
   let filtered = [], selIdx = 0, current = null, pendingImport = null;
+  // remote = true quand l'appli est servie avec son API (Vercel) : les données vivent dans la base partagée.
+  let remote = false, password = load(KEY_PW, '');
 
+  function withDefaults(s){ const o = Object.assign({}, DEFAULTS, s || {}); if (!o.name) o.name = DEFAULTS.name; return o; }
   function load(k, d){ try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }
-  function saveClients(){ localStorage.setItem(KEY_C, JSON.stringify(clients)); }
-  function saveSettings(){ localStorage.setItem(KEY_S, JSON.stringify(settings)); }
-  function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),2200); }
+  function store(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
+  function toast(m, ms=2200){ const t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),ms); }
+
+  // ---------- Stockage : base partagée (API) + copie locale de secours ----------
+  async function api(method, path, body){
+    const r = await fetch('/api/' + path, { method, cache:'no-store',
+      headers: { 'Content-Type':'application/json', 'x-app-password': password },
+      body: body === undefined ? undefined : JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.error || ('Erreur ' + r.status)); e.status = r.status; e.api = !!j.error; throw e; }
+    return j;
+  }
+  const strip = c => { const o = { id:c.id }; for (const k of [...FIELDS,'cree']) o[k] = c[k] ?? ''; return o; };
+  function cacheLocal(){ store(KEY_C, clients.map(strip)); store(KEY_S, settings); }
+  // Enregistre dans la base (si connectée) et localement ; affiche un message clair en cas d'échec.
+  async function persist(call, okMsg){
+    cacheLocal();
+    if (remote) {
+      try { await call(); }
+      catch (e) {
+        if (e.status === 401) { askPassword('Mot de passe changé : reconnectez-vous.'); return false; }
+        toast('⚠ Non enregistré dans la base : ' + (e.api ? e.message : 'serveur injoignable') + '. Réessayez.', 5000); return false;
+      }
+    }
+    if (okMsg) toast(okMsg);
+    return true;
+  }
+  async function loadRemote(){
+    const d = await api('GET', 'data');
+    clients = d.clients.map(indexClient);
+    settings = withDefaults(d.settings);
+    remote = true; cacheLocal(); updateMode();
+  }
+  function updateMode(){ $('#mode').textContent = remote ? '● Base partagée' : '○ Ce poste uniquement'; $('#mode').className = remote ? 'mode on' : 'mode'; }
+  function askPassword(msg){
+    $('#loginErr').textContent = msg || '';
+    $('#loginPw').value = '';
+    if (!$('#dlgLogin').open) $('#dlgLogin').showModal();
+    $('#loginPw').focus();
+  }
+  $('#loginForm').onsubmit = async e => {
+    e.preventDefault();
+    password = $('#loginPw').value;
+    $('#loginErr').textContent = 'Connexion…';
+    try {
+      await loadRemote(); store(KEY_PW, password);
+      $('#dlgLogin').close(); runSearch(); toast(`${clients.length} clients chargés`); $('#search').focus();
+    } catch (err) {
+      $('#loginErr').textContent = err.status === 401 ? 'Mot de passe incorrect.' : (err.api ? err.message : 'Serveur injoignable.');
+    }
+  };
+  $('#dlgLogin').addEventListener('cancel', e => e.preventDefault());
+  // Récupère les changements faits sur les autres postes, sans perturber une saisie en cours.
+  async function refresh(){
+    if (!remote || document.hidden || document.querySelector('dialog[open]') || $('#detail').contains(document.activeElement)) return;
+    const keep = current?.id;
+    try { await loadRemote(); } catch { return; }
+    const q = $('#search').value; runSearch();
+    const i = filtered.findIndex(c => c.id === keep);
+    if (q === $('#search').value && i > 0 && i < 200) { selIdx = i; moveSel(0); }
+  }
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
   const digits = s => String(s ?? '').replace(/\D/g,'');
@@ -149,7 +225,6 @@
     c._p = phoneKey(c.tel);
     return c;
   }
-  clients.forEach(indexClient);
 
   // ---------- CSV ----------
   function parseCSV(text){
@@ -209,7 +284,8 @@
   $('#impCancel').onclick = () => { pendingImport = null; $('#dlgImport').close(); };
   $('#impReplace').onclick = () => {
     if (clients.length && !confirm(`Remplacer les ${clients.length} clients actuels ?`)) return;
-    clients = pendingImport.map(indexClient); finishImport(`${clients.length} clients importés`);
+    clients = pendingImport.map(indexClient);
+    finishImport(() => api('POST', 'import', { mode:'replace', clients: clients.map(strip) }), `${clients.length} clients importés`);
   };
   $('#impMerge').onclick = () => {
     const byId = new Map(clients.map(c => [String(c.id), c]));
@@ -220,10 +296,12 @@
       if (ex){ for (const k of FIELDS) if (n[k]) ex[k] = n[k]; indexClient(ex); upd++; }
       else { clients.push(indexClient(n)); add++; }
     }
-    finishImport(`${add} ajoutés, ${upd} mis à jour`);
+    finishImport(() => api('POST', 'import', { mode:'merge', clients: clients.map(strip) }), `${add} ajoutés, ${upd} mis à jour`);
   };
-  function finishImport(msg){
-    pendingImport = null; saveClients(); $('#dlgImport').close(); toast(msg); runSearch(); $('#search').focus();
+  async function finishImport(call, msg){
+    pendingImport = null; $('#dlgImport').close(); runSearch();
+    toast('Enregistrement…', 10000);
+    await persist(call, msg); $('#search').focus();
   }
 
   $('#btnExport').onclick = () => {
@@ -308,13 +386,19 @@
       if (!c.nom && !c.prenom && !c.tel) return toast('Indiquez au moins un nom ou un téléphone');
       indexClient(c);
       if (isNew) { clients.push(c); $('#search').value = phoneKey(c.tel) || fullName(c); }
-      saveClients(); toast('Client enregistré'); runSearch();
+      runSearch();
+      persist(() => api('PUT', 'clients', strip(c)), 'Client enregistré');
     };
-    $('#dPrint').onclick = () => { collect(); indexClient(c); if (!isNew) saveClients(); printTicket(c, $('#oneoff').value); };
+    $('#dPrint').onclick = () => {
+      collect(); indexClient(c);
+      if (!isNew) persist(() => api('PUT', 'clients', strip(c)));
+      printTicket(c, $('#oneoff').value);
+    };
     const del = $('#dDel');
     if (del) del.onclick = () => {
       if (!confirm(`Supprimer ${fullName(c)} ?`)) return;
-      clients = clients.filter(x => x !== c); saveClients(); runSearch(); toast('Client supprimé');
+      clients = clients.filter(x => x !== c); runSearch();
+      persist(() => api('DELETE', 'clients?id=' + encodeURIComponent(c.id)), 'Client supprimé');
     };
   }
   $('#btnNew').onclick = () => {
@@ -377,20 +461,29 @@
   };
   $('#sLogoDel').onclick = () => { tmpLogo = ''; renderLogo(); };
   $('#sCancel').onclick = () => $('#dlgSettings').close();
-  $('#sSave').onclick = () => {
-    Object.assign(settings, { name:$('#sName').value.trim(), lines:$('#sLines').value.trim(), footer:$('#sFooter').value.trim(),
+  $('#sSave').onclick = async () => {
+    Object.assign(settings, { name:$('#sName').value.trim() || DEFAULTS.name, lines:$('#sLines').value.trim(), footer:$('#sFooter').value.trim(),
       width:$('#sWidth').value, font:$('#sFont').value, date:$('#sDate').checked, logo:tmpLogo });
-    try { saveSettings(); } catch { return toast('Logo trop lourd, choisissez une image plus petite'); }
-    $('#dlgSettings').close(); toast('Réglages enregistrés');
+    $('#dlgSettings').close();
+    if (await persist(() => api('PUT', 'settings', settings), remote ? 'Réglages enregistrés pour tous les postes' : 'Réglages enregistrés')) applyPageSize();
   };
 
   document.addEventListener('keydown', e => {
     if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA'){ e.preventDefault(); $('#search').focus(); }
   });
 
-  applyPageSize();
-  runSearch();
-  if (!settings.lines) setTimeout(() => toast('Pensez à compléter l\'entête (adresse, téléphone) : bouton « Entête & ticket »'), 600);
+  // ---------- Démarrage ----------
+  clients.forEach(indexClient);
+  applyPageSize(); updateMode(); runSearch();
+  if (location.protocol.startsWith('http')) {
+    loadRemote().then(() => { runSearch(); setInterval(refresh, 30000); addEventListener('focus', refresh); })
+      .catch(e => {
+        if (e.status === 401) { remote = true; updateMode(); askPassword(password ? 'Mot de passe incorrect.' : ''); setInterval(refresh, 30000); addEventListener('focus', refresh); }
+        else if (e.api) toast('⚠ ' + e.message + ' : données de ce poste uniquement', 6000);
+        else if (e.status !== 404) toast('⚠ Base injoignable : copie locale affichée (lecture seule conseillée)', 6000);
+        // 404 : pas d'API (fichier ouvert en local ou hébergement statique) → mode « ce poste uniquement »
+      });
+  }
 })();
 </script>
 </body>
