@@ -2,7 +2,7 @@
 import pg from 'pg';
 import { timingSafeEqual, createHash } from 'node:crypto';
 
-const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+const url = process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.STORAGE_URL;
 let pool, ready;
 
 export const FIELDS = ['prenom', 'nom', 'tel', 'email', 'adresse', 'ville', 'cp', 'commentaire', 'cree'];
