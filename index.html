@@ -45,23 +45,24 @@
   kbd { font:inherit; font-size:.8rem; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 .3rem; background:#fff; }
 
   /* ---------- Ticket ---------- */
-  #ticket { display:none; }
+  /* Rendu hors écran pour mesurer sa hauteur exacte, puis seul élément visible à l'impression */
+  #ticket { position:absolute; left:-10000px; top:0; background:#fff; font-family:"Courier New",Courier,monospace; color:#000; padding:2mm 3mm 4mm; }
+  #ticket .hd { text-align:center; border-bottom:1px dashed #000; padding-bottom:2mm; margin-bottom:2mm; }
+  #ticket .hd img { max-width:60%; max-height:25mm; display:block; margin:0 auto 1mm; filter:grayscale(1); }
+  #ticket .co { font-size:1.35em; font-weight:bold; }
+  #ticket .big { font-size:1.45em; font-weight:bold; margin:1mm 0; }
+  #ticket .row { margin:1mm 0; }
+  #ticket .lbl { font-weight:bold; }
+  #ticket .com { border:1px solid #000; padding:1.5mm; margin-top:2mm; font-weight:bold; white-space:pre-wrap; }
+  #ticket .ft { text-align:center; border-top:1px dashed #000; margin-top:3mm; padding-top:2mm; font-size:.9em; white-space:pre-wrap; }
   @media print {
     @page { margin:0; }
-    body { background:#fff; }
+    html, body { background:#fff; margin:0; }
     header.bar, main, dialog, .toast { display:none !important; }
-    #ticket { display:block; font-family:"Courier New",Courier,monospace; color:#000; padding:2mm 3mm 6mm; }
-    #ticket .hd { text-align:center; border-bottom:1px dashed #000; padding-bottom:2mm; margin-bottom:2mm; }
-    #ticket .hd img { max-width:60%; max-height:25mm; display:block; margin:0 auto 1mm; filter:grayscale(1); }
-    #ticket .co { font-size:1.35em; font-weight:bold; }
-    #ticket .big { font-size:1.45em; font-weight:bold; margin:1mm 0; }
-    #ticket .row { margin:1mm 0; }
-    #ticket .lbl { font-weight:bold; }
-    #ticket .com { border:1px solid #000; padding:1.5mm; margin-top:2mm; font-weight:bold; white-space:pre-wrap; }
-    #ticket .ft { text-align:center; border-top:1px dashed #000; margin-top:3mm; padding-top:2mm; font-size:.9em; white-space:pre-wrap; }
+    #ticket { position:static; }
   }
 </style>
-<style id="pagesize">@media print { @page { size:80mm auto; } #ticket { width:80mm; font-size:12pt; } }</style>
+<style id="pagesize">#ticket { width:80mm; font-size:12pt; }</style>
 </head>
 <body>
 
@@ -324,9 +325,14 @@
   };
 
   // ---------- Ticket ----------
+  // La page imprimée fait exactement la largeur du rouleau et la hauteur du ticket :
+  // Chrome n'a alors plus de format A4/Letter à proposer, et l'imprimante coupe juste après le texte.
   function applyPageSize(){
     const w = settings.width === '58' ? 58 : 80;
-    $('#pagesize').textContent = `@media print { @page { size:${w}mm auto; } #ticket { width:${w}mm; font-size:${settings.font}pt; } }`;
+    const t = $('#ticket');
+    t.style.width = w + 'mm'; t.style.fontSize = settings.font + 'pt';
+    const h = Math.ceil(t.getBoundingClientRect().height * 25.4 / 96) + 2;
+    $('#pagesize').textContent = `#ticket { width:${w}mm; font-size:${settings.font}pt; } @media print { @page { size:${w}mm ${h}mm; margin:0; } }`;
   }
   function printTicket(c, oneoff=''){
     const now = new Date();
@@ -345,9 +351,9 @@
       ${c.commentaire ? `<div class="com">${esc(c.commentaire)}</div>` : ''}
       ${oneoff.trim() ? `<div class="com" style="font-weight:normal">${esc(oneoff.trim())}</div>` : ''}
       ${settings.footer ? `<div class="ft">${esc(settings.footer)}</div>` : ''}`;
-    applyPageSize();
     const imgs = [...$('#ticket').querySelectorAll('img')];
-    Promise.all(imgs.map(i => i.complete ? 0 : new Promise(r => i.onload = i.onerror = r))).then(() => window.print());
+    Promise.all(imgs.map(i => i.complete ? 0 : new Promise(r => i.onload = i.onerror = r)))
+      .then(() => { applyPageSize(); window.print(); });
   }
 
   // ---------- Réglages ----------
