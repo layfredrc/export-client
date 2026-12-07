@@ -26,6 +26,8 @@ import { useStore } from '@/hooks/use-store'
 import { digits, emptyClient, fullName, search, strip, type Client, type Indexed } from '@/lib/clients'
 import { toCSV } from '@/lib/csv'
 import { printTicket } from '@/lib/print'
+import { PrinterError, printerOrigin } from '@/lib/epos'
+import { getPrinterConfig } from '@/lib/printer-config'
 import { cn } from '@/lib/utils'
 
 export default function App() {
@@ -103,13 +105,34 @@ function Workspace() {
     setSel({ idx: 0, id: undefined })
   }
 
+  const printing = useRef(false)
   const doPrint = useCallback(async (c?: Client) => {
-    if (!c) return
+    if (!c || printing.current) return
+    printing.current = true
     store.touchRecent(c.id)
-    await printTicket(c, note, settings)
-    setNote('')
-    // Au clavier : on revient sur la recherche pour le client suivant. Sur iPad, on évite de faire surgir le clavier.
-    if (!matchMedia('(pointer: coarse)').matches) { searchRef.current?.focus(); searchRef.current?.select() }
+    const cfg = getPrinterConfig()
+    const t = cfg.mode === 'epos' ? toast.loading('Impression…') : undefined
+    try {
+      await printTicket(c, note, settings)
+      if (t !== undefined) toast.success('Ticket imprimé', { id: t })
+      setNote('')
+      // Au clavier : on revient sur la recherche pour le client suivant. Sur iPad, on évite de faire surgir le clavier.
+      if (!matchMedia('(pointer: coarse)').matches) { searchRef.current?.focus(); searchRef.current?.select() }
+    } catch (e) {
+      const err = e instanceof PrinterError ? e : new PrinterError('Impression impossible.', 'printer')
+      toast.error(err.message, {
+        id: t,
+        duration: 12000,
+        description: err.kind === 'unreachable'
+          ? 'Vérifiez que l\u2019imprimante est allumée et sur le même Wi-Fi, puis autorisez-la une fois dans Safari.'
+          : err.kind === 'config' ? 'Renseignez son adresse IP dans « Ticket & imprimante ».' : undefined,
+        action: err.kind === 'unreachable'
+          ? { label: 'Autoriser', onClick: () => window.open(printerOrigin(cfg.host), '_blank') }
+          : { label: 'Réglages', onClick: () => setSettingsOpen(true) },
+      })
+    } finally {
+      printing.current = false
+    }
   }, [note, settings, store])
 
   const openNew = () => {
@@ -195,7 +218,7 @@ function Workspace() {
             <DropdownMenuItem onSelect={() => setImportOpen(true)}><Upload /> Importer un CSV</DropdownMenuItem>
             <DropdownMenuItem onSelect={exportCSV} disabled={!clients.length}><Download /> Exporter en CSV</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => setSettingsOpen(true)}><Settings2 /> Entête &amp; ticket</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setSettingsOpen(true)}><Settings2 /> Ticket &amp; imprimante</DropdownMenuItem>
             {mode === 'remote' && (
               <>
                 <DropdownMenuSeparator />

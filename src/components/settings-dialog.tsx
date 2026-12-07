@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { ImageUp, X } from 'lucide-react'
+import { ExternalLink, ImageUp, Loader2, Printer, X } from 'lucide-react'
+import { toast } from 'sonner'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { PrinterError, cleanHost, printEpos, printerOrigin } from '@/lib/epos'
+import { getPrinterConfig, setPrinterConfig, type PrinterConfig } from '@/lib/printer-config'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -38,20 +42,74 @@ type Props = { open: boolean; onOpenChange: (o: boolean) => void; settings: Sett
 export function SettingsDialog({ open, onOpenChange, settings, onSave, shared }: Props) {
   const [s, setS] = useState(settings)
   const file = useRef<HTMLInputElement>(null)
-  useEffect(() => { if (open) setS(settings) }, [open, settings])
+  const [printer, setPrinter] = useState<PrinterConfig>(getPrinterConfig)
+  const [testing, setTesting] = useState(false)
+  useEffect(() => { if (open) { setS(settings); setPrinter(getPrinterConfig()) } }, [open, settings])
+
+  const test = async () => {
+    setTesting(true)
+    try {
+      await printEpos(SAMPLE, 'Ticket de test', s, printer.host)
+      toast.success('Ticket de test imprimé')
+    } catch (e) {
+      const err = e instanceof PrinterError ? e : new PrinterError('Impression impossible.', 'printer')
+      toast.error(err.message, {
+        description: err.kind === 'unreachable' ? 'Vérifiez l\u2019adresse IP et le Wi-Fi, puis touchez « Autoriser l\u2019imprimante ».' : undefined,
+      })
+    } finally { setTesting(false) }
+  }
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS(prev => ({ ...prev, [k]: v }))
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-4xl">
         <DialogHeader>
-          <DialogTitle>Entête &amp; ticket</DialogTitle>
+          <DialogTitle>Ticket &amp; imprimante</DialogTitle>
           <DialogDescription>
-            {shared ? 'Ces réglages sont partagés par tous les postes.' : 'Ces réglages sont enregistrés sur ce poste.'}
+            {shared ? 'L\u2019entête est partagée par tous les postes ; l\u2019imprimante se règle sur chaque appareil.' : 'Ces réglages sont enregistrés sur ce poste.'}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-6 md:grid-cols-[1fr_auto]">
           <div className="grid content-start gap-4">
+            <fieldset className="grid gap-3 rounded-lg border p-3.5">
+              <legend className="px-1 text-sm font-medium">Impression sur cet appareil</legend>
+              <RadioGroup value={printer.mode} onValueChange={v => setPrinter(p => ({ ...p, mode: v as PrinterConfig['mode'] }))} className="grid gap-2 sm:grid-cols-2">
+                {([
+                  ['epos', 'Epson en Wi-Fi / réseau', 'Direct, sans AirPrint ni pilote. Idéal sur iPad.'],
+                  ['browser', 'Fenêtre d\u2019impression', 'Ordinateur avec le pilote Epson, ou AirPrint.'],
+                ] as const).map(([v, title, desc]) => (
+                  <Label key={v} htmlFor={`pm-${v}`} className="has-[[data-state=checked]]:border-ring has-[[data-state=checked]]:bg-accent/40 flex cursor-pointer items-start gap-3 rounded-lg border p-3 font-normal">
+                    <RadioGroupItem id={`pm-${v}`} value={v} className="mt-0.5" />
+                    <span className="grid gap-1"><span className="font-medium">{title}</span><span className="text-muted-foreground text-xs leading-snug">{desc}</span></span>
+                  </Label>
+                ))}
+              </RadioGroup>
+              {printer.mode === 'epos' && (
+                <div className="grid gap-3">
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="s-ip">Adresse IP de l'imprimante</Label>
+                    <Input id="s-ip" inputMode="decimal" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="ex : 192.168.1.50"
+                      value={printer.host} onChange={e => setPrinter(p => ({ ...p, host: e.target.value }))} />
+                    <p className="text-muted-foreground text-xs leading-snug">
+                      Elle est indiquée sur la feuille d'état de l'imprimante (bouton près de la prise réseau ou à l'allumage, selon le modèle). L'iPad et l'imprimante doivent être sur le même Wi-Fi.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" variant="outline" size="sm" disabled={!cleanHost(printer.host)} asChild={!!cleanHost(printer.host)}>
+                      {cleanHost(printer.host)
+                        ? <a href={printerOrigin(printer.host)} target="_blank" rel="noreferrer"><ExternalLink /> 1. Autoriser l'imprimante</a>
+                        : <span><ExternalLink /> 1. Autoriser l'imprimante</span>}
+                    </Button>
+                    <Button type="button" size="sm" onClick={test} disabled={!cleanHost(printer.host) || testing}>
+                      {testing ? <Loader2 className="animate-spin" /> : <Printer />} 2. Ticket de test
+                    </Button>
+                  </div>
+                  <p className="text-muted-foreground text-xs leading-snug">
+                    « Autoriser » ouvre la page de l'imprimante : si Safari affiche « Connexion non privée », touchez « Afficher les détails » puis « visiter ce site web ». À faire une fois par appareil.
+                  </p>
+                </div>
+              )}
+            </fieldset>
             <div className="grid gap-1.5">
               <Label htmlFor="s-name">Nom affiché</Label>
               <Input id="s-name" value={s.name} onChange={e => set('name', e.target.value)} />
@@ -103,7 +161,7 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave, shared }:
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Annuler</Button>
-          <Button onClick={() => onSave({ ...s, name: s.name.trim() || DEFAULT_SETTINGS.name, lines: s.lines.trim(), footer: s.footer.trim() })}>Enregistrer</Button>
+          <Button onClick={() => { setPrinterConfig({ ...printer, host: cleanHost(printer.host) }); onSave({ ...s, name: s.name.trim() || DEFAULT_SETTINGS.name, lines: s.lines.trim(), footer: s.footer.trim() }) }}>Enregistrer</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

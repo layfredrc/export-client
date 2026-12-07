@@ -20,7 +20,12 @@ Aucun fichier client ne doit être ajouté à ce dépôt (`*.csv` est ignoré).
 
 - Ouvrir le site dans Safari → bouton Partager → **Sur l'écran d'accueil** : l'appli s'ouvre en plein écran avec l'icône Baan Thai.
 - Interface pensée pour le tactile : boutons de 44 px minimum, champs en 16 px (pas de zoom de Safari), liste et fiche côte à côte en portrait, aperçu du ticket en plus en paysage.
-- L'impression passe par AirPrint : l'imprimante Epson doit être compatible AirPrint (ex. TM-m30II/III, TM-T88VII) et sur le même réseau Wi-Fi que l'iPad.
+- **Impression sans AirPrint** : l'iPad envoie le ticket directement à l'imprimante Epson par le Wi-Fi (protocole ePOS-Print d'Epson). Le ticket est dessiné en image : logo et accents sortent comme dans l'aperçu.
+  1. Imprimante Epson **connectée au réseau** (Wi-Fi ou câble Ethernet sur la box), sur le même réseau que l'iPad.
+  2. Menu ☰ → **Ticket & imprimante** → « Epson en Wi-Fi / réseau » → adresse IP de l'imprimante.
+  3. **Autoriser l'imprimante** (une fois par iPad) : Safari affiche « Connexion non privée » → « Afficher les détails » → « visiter ce site web ».
+  4. **Ticket de test**, puis Enregistrer.
+- Ce réglage est propre à chaque appareil : un ordinateur avec le pilote Epson peut garder « Fenêtre d'impression ».
 
 ## Développement
 

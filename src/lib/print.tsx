@@ -2,6 +2,8 @@ import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { Ticket } from '@/components/ticket'
 import type { Client, Settings } from './clients'
+import { printEpos } from './epos'
+import { getPrinterConfig } from './printer-config'
 
 let root: Root | null = null
 
@@ -20,7 +22,7 @@ function host() {
  * Imprime le ticket sur une page de la taille exacte du rouleau (80 ou 58 mm × hauteur du ticket) :
  * le navigateur ne propose plus de format A4/Letter et l'imprimante coupe juste après le texte.
  */
-export async function printTicket(client: Client, note: string, settings: Settings) {
+async function printWithBrowser(client: Client, note: string, settings: Settings) {
   const el = host()
   flushSync(() => root!.render(<Ticket client={client} note={note} settings={settings} />))
   await Promise.all(
@@ -36,4 +38,17 @@ export async function printTicket(client: Client, note: string, settings: Settin
   }
   style.textContent = `@media print { @page { size: ${w}mm ${h}mm; margin: 0; } }`
   window.print()
+}
+
+/**
+ * Imprime selon le réglage de cet appareil :
+ * - « epos » : envoi direct à l'imprimante Epson en réseau (iPad, sans AirPrint) ;
+ * - « browser » : fenêtre d'impression du navigateur (ordinateur avec le pilote Epson).
+ * Renvoie le mode utilisé ; lève une PrinterError si l'imprimante réseau refuse ou ne répond pas.
+ */
+export async function printTicket(client: Client, note: string, settings: Settings) {
+  const cfg = getPrinterConfig()
+  if (cfg.mode === 'epos') { await printEpos(client, note, settings, cfg.host); return 'epos' as const }
+  await printWithBrowser(client, note, settings)
+  return 'browser' as const
 }
