@@ -23,7 +23,7 @@ Menu ☰ → **Nouvelle note / fiche repas**, ou bouton **Note** sur la fiche d'
 - **Détaillée** : les plats de la carte en tuiles, rangés par catégorie ; un toucher ajoute le plat (ou une unité de plus).
 - **Fiche repas** : sans détail, le montant du repas (TVA 10 %) et celui de l'alcool (TVA 20 %) sur deux lignes, avec le nombre de couverts.
 - Sur la note : SIRET et n° de TVA du restaurant, numéro à la suite, date du repas, total TTC, HT et TVA par taux, client (ou un espace pour qu'il l'écrive lui-même, admis sous 150 € HT).
-- La carte se colle ou s'importe une fois (menu ☰ → **Carte & TVA**) : `Nom ; Prix TTC ; TVA ; Catégorie`.
+- La carte Baan Thai (la même dans les deux restaurants) est fournie avec l'appli (`public/cartes/baan-thai.txt`) : rien à importer. Les prix se corrigent dans menu ☰ → **Carte & TVA**.
 - Les notes émises ne se modifient pas ; **Notes émises** permet de réimprimer un duplicata.
 - Taux par défaut (à faire valider par le comptable) : 10 % repas et boissons sans alcool sur place, 20 % alcool, 5,5 % à emporter en consommation différée.
 

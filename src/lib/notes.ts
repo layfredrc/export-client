@@ -134,3 +134,13 @@ export function parseMenu(text: string, newId: () => string): MenuItem[] {
 
 const ALCOHOL = /\b(vins?|bi[eè]res?|cocktails?|alcools?|ap[ée]ritifs?|digestifs?|champagnes?|whisky|rhum|vodka|gin|sak[ée]|soju|kir|spritz|pression|singha|chang|leo)\b/i
 export const isAlcohol = (s: string) => ALCOHOL.test(s)
+
+/** La carte Baan Thai fournie avec l'appli (même carte dans les deux restaurants). */
+let defaultMenu: Promise<MenuItem[]> | null = null
+export function fetchDefaultMenu(): Promise<MenuItem[]> {
+  defaultMenu ??= fetch('/cartes/baan-thai.txt')
+    .then(r => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+    .then(t => { let i = 0; return parseMenu(t, () => `carte-${i++}`) })
+    .catch(e => { defaultMenu = null; throw e })
+  return defaultMenu
+}

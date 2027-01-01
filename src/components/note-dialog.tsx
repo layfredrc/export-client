@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { addressLine, fullName, norm, type Client, type MenuItem, type Settings, type Site } from '@/lib/clients'
 import {
-  ALCOHOL_RATE, FOOD_RATE, addItem, money, needsClientIdentity, rateCodes, rateLabel, simpleLines, today, totals,
+  ALCOHOL_RATE, FOOD_RATE, addItem, fetchDefaultMenu, money, needsClientIdentity, rateCodes, rateLabel, simpleLines, today, totals,
   type NoteDraft, type NoteLine, type NoteMode,
 } from '@/lib/notes'
 import { renderNoteCanvas } from '@/lib/ticket-raster'
@@ -42,6 +42,10 @@ function byCategory(menu: MenuItem[]) {
 }
 
 export function NoteDialog({ open, onOpenChange, settings, site, client, onEditMenu, onIssue }: Props) {
+  // Carte enregistrée, sinon la carte Baan Thai fournie avec l'appli : rien à configurer.
+  const [fallback, setFallback] = useState<MenuItem[]>([])
+  useEffect(() => { if (open && !settings.menu.length) fetchDefaultMenu().then(setFallback).catch(() => {}) }, [open, settings.menu.length])
+  const menu = settings.menu.length ? settings.menu : fallback
   const [mode, setMode] = useState<NoteMode>('detail')
   const [date, setDate] = useState(today)
   const [covers, setCovers] = useState(1)
@@ -58,18 +62,18 @@ export function NoteDialog({ open, onOpenChange, settings, site, client, onEditM
 
   useEffect(() => {
     if (!open) return
-    setMode(settings.menu.length ? 'detail' : 'simple')
+    setMode('detail')
     setDate(today()); setCovers(1); setLines([]); setFood(''); setAlcohol(''); setQ(''); setCat(null); setPreview(null)
     setCli(client ? { name: fullName(client), company: '', address: addressLine(client) } : { name: '', company: '', address: '' })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
-  const groups = useMemo(() => byCategory(settings.menu), [settings.menu])
+  const groups = useMemo(() => byCategory(menu), [menu])
   const shown = useMemo(() => {
     const t = norm(q.trim())
-    if (t) return [['Résultats', settings.menu.filter(m => norm(m.name).includes(t))] as [string, MenuItem[]]]
+    if (t) return [['Résultats', menu.filter(m => norm(m.name).includes(t))] as [string, MenuItem[]]]
     return cat ? groups.filter(([k]) => k === cat) : groups
-  }, [q, cat, groups, settings.menu])
+  }, [q, cat, groups, menu])
 
   const noteLines = mode === 'simple' ? simpleLines(covers, num(food), num(alcohol)) : lines
   const t = totals(noteLines)
@@ -111,7 +115,7 @@ export function NoteDialog({ open, onOpenChange, settings, site, client, onEditM
         <div className="bg-card flex flex-wrap items-center gap-3 border-b px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
           <div className="mr-auto min-w-0">
             <DialogTitle className="text-lg">Nouvelle note</DialogTitle>
-            <DialogDescription className="truncate text-xs">{site.name} · la TVA est calculée par taux à partir des prix TTC</DialogDescription>
+            <DialogDescription className="truncate text-xs">{site.name}</DialogDescription>
           </div>
           <div role="radiogroup" aria-label="Type de note" className="bg-muted inline-flex rounded-lg p-1">
             {([['detail', 'Détaillée'], ['simple', 'Fiche repas']] as const).map(([v, label]) => (
@@ -132,7 +136,7 @@ export function NoteDialog({ open, onOpenChange, settings, site, client, onEditM
           {/* Gauche : carte en tuiles, ou saisie simple */}
           <div className="flex min-h-0 flex-col">
             {mode === 'detail' ? (
-              settings.menu.length ? (
+              menu.length ? (
                 <>
                   <div className="flex flex-col gap-2 border-b p-3">
                     <div className="relative">

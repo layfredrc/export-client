@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { newId, type MenuItem } from '@/lib/clients'
 import { decode } from '@/lib/csv'
-import { parseMenu } from '@/lib/notes'
+import { fetchDefaultMenu, parseMenu } from '@/lib/notes'
 
 type Props = { open: boolean; onOpenChange: (o: boolean) => void; menu: MenuItem[]; onSave: (m: MenuItem[]) => void }
 
@@ -23,7 +23,11 @@ export function MenuDialog({ open, onOpenChange, menu, onSave }: Props) {
   const [items, setItems] = useState<MenuItem[]>(menu)
   const [paste, setPaste] = useState('')
   const [showPaste, setShowPaste] = useState(false)
-  useEffect(() => { if (open) { setItems(menu); setPaste(''); setShowPaste(!menu.length) } }, [open, menu])
+  useEffect(() => {
+    if (!open) return
+    setItems(menu); setPaste(''); setShowPaste(false)
+    if (!menu.length) fetchDefaultMenu().then(setItems).catch(() => setShowPaste(true))
+  }, [open, menu])
 
   const cats = useMemo(() => [...new Set(items.map(i => i.cat.trim()).filter(Boolean))], [items])
   const set = (id: string, patch: Partial<MenuItem>) => setItems(list => list.map(i => (i.id === id ? { ...i, ...patch } : i)))
@@ -36,13 +40,10 @@ export function MenuDialog({ open, onOpenChange, menu, onSave }: Props) {
     toast.success(`${parsed.length} plat${parsed.length > 1 ? 's' : ''} ajouté${parsed.length > 1 ? 's' : ''}`, { description: `dont ${parsed.filter(p => p.rate === 20).length} à 20 % (alcool). Vérifiez les taux.` })
   }
 
-  /** Carte actuelle de Baan Thai 2 (transcrite du PDF), servie avec l'appli. */
-  const loadBaanThai2 = async () => {
-    if (items.length && !confirm('Remplacer la carte actuelle par celle de Baan Thai 2 ?')) return
-    try {
-      const r = await fetch('/cartes/baan-thai-2.txt', { cache: 'no-store' })
-      importText(await r.text(), true)
-    } catch { toast.error('Carte introuvable') }
+  /** Carte Baan Thai (la même dans les deux restaurants), servie avec l'appli. */
+  const loadDefault = async () => {
+    if (items.length && !confirm('Remettre la carte Baan Thai d’origine ? Vos modifications seront remplacées.')) return
+    try { setItems(await fetchDefaultMenu()); toast.success('Carte Baan Thai chargée') } catch { toast.error('Carte introuvable') }
   }
 
   const onFile = async (f?: File) => {
@@ -56,13 +57,13 @@ export function MenuDialog({ open, onOpenChange, menu, onSave }: Props) {
         <DialogHeader>
           <DialogTitle>Carte &amp; TVA</DialogTitle>
           <DialogDescription>
-            Partagée par tous les postes. Prix TTC. TVA : 10 % pour les plats et boissons sans alcool servis sur place, 20 % pour l'alcool.
+            La même carte pour les deux restaurants. Prix TTC. TVA : 10 % pour les plats et boissons sans alcool servis sur place, 20 % pour l'alcool.
             Les catégories apparaissent dans l'ordre de la carte.
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={loadBaanThai2}><BookOpen /> Carte Baan Thai 2</Button>
+          <Button variant="outline" size="sm" onClick={loadDefault}><BookOpen /> Carte Baan Thai d’origine</Button>
           <Button variant="outline" size="sm" onClick={() => setShowPaste(v => !v)}><ClipboardPaste /> Coller une carte</Button>
           <Button variant="outline" size="sm" asChild>
             <label className="cursor-pointer">Fichier CSV / texte<input type="file" accept=".csv,.txt,text/csv,text/plain" className="hidden" onChange={e => onFile(e.target.files?.[0])} /></label>
