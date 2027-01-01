@@ -44,7 +44,13 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave, shared }:
   const file = useRef<HTMLInputElement>(null)
   const [printer, setPrinter] = useState<PrinterConfig>(getPrinterConfig)
   const [testing, setTesting] = useState(false)
-  useEffect(() => { if (open) { setS(settings); setPrinter(getPrinterConfig()) } }, [open, settings])
+  // Reset only when the dialog opens: the 30 s refresh (or coming back from the printer tab)
+  // hands us a new settings object and must not wipe what is being typed.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { setS(settings); setPrinter(getPrinterConfig()) } }, [open])
+  // The printer is a per-device setting: keep it as soon as it changes, so the IP survives
+  // a trip to the printer page even if Safari reloads this tab.
+  useEffect(() => { if (open) setPrinterConfig({ ...printer, host: cleanHost(printer.host) }) }, [open, printer])
 
   const test = async () => {
     setTesting(true)
