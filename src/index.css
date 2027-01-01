@@ -82,7 +82,7 @@
   --color-gold: var(--gold);
   --color-gold-soft: var(--gold-soft);
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-ticket: "Share Tech Mono", "Courier New", ui-monospace, monospace;
+  --font-ticket: "IBM Plex Mono", "Courier New", ui-monospace, monospace;
 }
 
 @layer base {

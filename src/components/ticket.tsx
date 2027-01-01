@@ -15,7 +15,7 @@ export function Ticket({ client: c, note = '', settings: s, now = new Date() }: 
     <div
       style={{
         width: `${w}mm`, boxSizing: 'border-box', padding: '2mm 3mm 4mm', background: '#fff', color: '#000',
-        fontFamily: '"Share Tech Mono", "Courier New", monospace', fontSize: `${s.font}pt`, lineHeight: 1.25,
+        fontFamily: '"IBM Plex Mono", "Courier New", monospace', fontSize: `${s.font}pt`, lineHeight: 1.25,
       }}
     >
       <div style={{ textAlign: 'center', borderBottom: dashed, paddingBottom: '2mm', marginBottom: '2mm' }}>

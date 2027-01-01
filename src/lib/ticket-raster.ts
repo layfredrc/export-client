@@ -7,14 +7,13 @@ const DOTS_PER_MM = 8
 /** Largeur imprimable en points : 72 mm sur un rouleau de 80 mm, 48 mm sur un rouleau de 58 mm. */
 export const printableDots = (width: Settings['width']) => (width === '58' ? 384 : 576)
 
-// Police de ticket de caisse (chasse fixe, étroite), fournie avec l'appli. Elle n'a qu'une graisse :
-// le gras est obtenu en repassant le texte décalé d'un point, comme le fait l'imprimante.
-const FONT = '"Share Tech Mono", "Courier New", monospace'
-const fontReady = () => document.fonts?.load(`32px "Share Tech Mono"`).catch(() => []) ?? Promise.resolve([])
+// Police des tickets (IBM Plex Mono, chasse fixe), fournie avec l'appli en normal et en gras.
+const FONT = '"IBM Plex Mono", "Courier New", monospace'
+const fontReady = () => Promise.all([document.fonts?.load(`32px "IBM Plex Mono"`), document.fonts?.load(`bold 32px "IBM Plex Mono"`)]).catch(() => [])
 
 function fill(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, bold?: boolean, size = 30) {
+  ctx.font = `${bold ? 'bold ' : ''}${Math.round(size)}px ${FONT}`
   ctx.fillText(text, x, y)
-  if (bold) { ctx.fillText(text, x + 1, y); if (size > 36) ctx.fillText(text, x + 2, y) }
 }
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
@@ -205,7 +204,7 @@ export async function renderBlocks(blocks: Block[], s: Settings): Promise<HTMLCa
       } else if (b.kind === 'cols') {
         const m = ctx ?? measure
         const size = Math.round(b.size)
-        m.font = `${size}px ${FONT}`
+        m.font = `${b.bold ? 'bold ' : ''}${size}px ${FONT}`
         const lh = Math.round(size * 1.2)
         const leftOf = (c: Cell) => pad + c.x * inner - (c.align === 'right' ? m.measureText(c.text).width : 0)
         let rows = 1
@@ -220,7 +219,7 @@ export async function renderBlocks(blocks: Block[], s: Settings): Promise<HTMLCa
         if (ctx) {
           b.cells.forEach((c, i) => wrapped[i].forEach((line, j) => {
             const x = c.align === 'right' ? pad + c.x * inner - m.measureText(line).width : pad + c.x * inner
-            fill(ctx, line, x - (b.bold && c.align === 'right' ? 1 : 0), y + j * lh + size * 0.9, b.bold, size)
+            fill(ctx, line, x, y + j * lh + size * 0.9, b.bold, size)
           }))
         }
         y += rows * lh + (b.gap ?? 2)
@@ -231,14 +230,14 @@ export async function renderBlocks(blocks: Block[], s: Settings): Promise<HTMLCa
       } else if (b.kind === 'row') {
         const m = ctx ?? measure
         const size = Math.round(b.size)
-        m.font = `${size}px ${FONT}`
+        m.font = `${b.bold ? 'bold ' : ''}${size}px ${FONT}`
         const lh = Math.round(size * 1.2)
         const rw = m.measureText(b.right).width
         const lines = wrap(m, b.left, Math.max(inner - rw - size, inner / 3))
         lines.forEach((line, i) => {
           if (ctx) {
             fill(ctx, line, pad, y + size * 0.9, b.bold, size)
-            if (i === 0) fill(ctx, b.right, W - pad - rw - (b.bold ? 2 : 0), y + size * 0.9, b.bold, size)
+            if (i === 0) fill(ctx, b.right, W - pad - rw, y + size * 0.9, b.bold, size)
           }
           y += lh
         })
@@ -246,7 +245,7 @@ export async function renderBlocks(blocks: Block[], s: Settings): Promise<HTMLCa
       } else {
         const m = ctx ?? measure
         const size = Math.round(b.size)
-        m.font = `${size}px ${FONT}`
+        m.font = `${b.bold ? 'bold ' : ''}${size}px ${FONT}`
         const lh = Math.round(size * 1.2)
         const boxPad = b.kind === 'box' ? 12 : 0
         if (b.kind === 'box') y += 2 * DOTS_PER_MM
