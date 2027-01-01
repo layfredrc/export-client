@@ -102,8 +102,7 @@ export const openPrintTab = () => window.open('', 'epos-print')
 
 /**
  * Envoie le ticket par un formulaire posté dans un onglet : c'est une navigation normale, que Safari
- * autorise vers l'imprimante une fois son certificat accepté (« Autoriser l'imprimante »), alors
- * qu'il refuse la même requête faite par la page. En text/plain, « nom=valeur » recompose le XML
+ * autorise vers l'imprimante en http, alors qu'il refuse la même requête faite par la page. En text/plain, « nom=valeur » recompose le XML
  * tel quel si l'on coupe au premier « = ». On ne peut pas lire la réponse : l'onglet se ferme seul.
  */
 export function postEposForm(win: Window | null, host: string, xml: string) {
@@ -115,7 +114,9 @@ export function postEposForm(win: Window | null, host: string, xml: string) {
   form.enctype = 'text/plain'
   form.acceptCharset = 'utf-8'
   form.target = 'epos-print'
-  form.action = `${printerOrigin(host)}/cgi-bin/epos/service.cgi?devid=local_printer&timeout=10000`
+  // En http : l'onglet est une navigation (pas bloquée comme contenu mixte) et on évite le
+  // certificat auto-signé, que Safari oublie d'une session à l'autre.
+  form.action = `http://${cleanHost(host)}/cgi-bin/epos/service.cgi?devid=local_printer&timeout=10000`
   form.style.display = 'none'
   const input = document.createElement('input')
   input.type = 'hidden'
