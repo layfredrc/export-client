@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ExternalLink, ImageUp, Loader2, Printer, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { PrinterError, cleanHost, printEpos, printerOrigin } from '@/lib/epos'
+import { PrinterError, cleanHost, openPrintTab, printEpos, printerOrigin } from '@/lib/epos'
 import { getPrinterConfig, setPrinterConfig, type PrinterConfig } from '@/lib/printer-config'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -53,13 +53,20 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave, shared }:
   useEffect(() => { if (open) setPrinterConfig({ ...printer, host: cleanHost(printer.host) }) }, [open, printer])
 
   const test = async () => {
+    const tab = printer.transport === 'form' ? openPrintTab() : undefined
     setTesting(true)
     try {
-      const r = await printEpos(SAMPLE, 'Ticket de test', s, printer.host)
+      const r = await printEpos(SAMPLE, 'Ticket de test', s, printer.host, tab)
       if (r === 'printed') toast.success('Ticket de test imprimé')
       else toast.success('Ticket de test envoyé', { description: 'L\u2019imprimante ne confirme pas : vérifiez qu\u2019il est bien sorti.' })
     } catch (e) {
+      tab?.close()
       const err = e instanceof PrinterError ? e : new PrinterError('Impression impossible.', 'printer')
+      if (err.kind === 'blocked') {
+        setPrinter(p => ({ ...p, transport: 'form' }))
+        toast.info('Safari bloque l\u2019envoi direct : autre méthode activée.', { description: 'Touchez encore « Ticket de test ». Un onglet s\u2019ouvre puis se referme tout seul.', duration: 12000 })
+        return
+      }
       toast.error(err.message, {
         description: err.kind === 'unreachable' ? 'Vérifiez l\u2019adresse IP et le Wi-Fi, puis touchez « Autoriser l\u2019imprimante ».' : undefined,
       })
@@ -96,7 +103,7 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave, shared }:
                   <div className="grid gap-1.5">
                     <Label htmlFor="s-ip">Adresse IP de l'imprimante</Label>
                     <Input id="s-ip" inputMode="decimal" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="ex : 192.168.1.50"
-                      value={printer.host} onChange={e => setPrinter(p => ({ ...p, host: e.target.value }))} />
+                      value={printer.host} onChange={e => setPrinter(p => ({ ...p, host: e.target.value, transport: undefined }))} />
                     <p className="text-muted-foreground text-xs leading-snug">
                       Elle est indiquée sur la feuille d'état de l'imprimante (bouton près de la prise réseau ou à l'allumage, selon le modèle). L'iPad et l'imprimante doivent être sur le même Wi-Fi.
                     </p>

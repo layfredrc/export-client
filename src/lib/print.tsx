@@ -2,8 +2,8 @@ import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { Ticket } from '@/components/ticket'
 import type { Client, Settings } from './clients'
-import { printEpos } from './epos'
-import { getPrinterConfig } from './printer-config'
+import { PrinterError, openPrintTab, printEpos } from './epos'
+import { getPrinterConfig, setPrinterConfig } from './printer-config'
 
 let root: Root | null = null
 
@@ -48,7 +48,21 @@ async function printWithBrowser(client: Client, note: string, settings: Settings
  */
 export async function printTicket(client: Client, note: string, settings: Settings) {
   const cfg = getPrinterConfig()
-  if (cfg.mode === 'epos') { await printEpos(client, note, settings, cfg.host); return 'epos' as const }
+  if (cfg.mode === 'epos') {
+    // Onglet ouvert avant tout await : sinon Safari le bloque.
+    const tab = cfg.transport === 'form' ? openPrintTab() : undefined
+    try {
+      await printEpos(client, note, settings, cfg.host, tab)
+    } catch (e) {
+      tab?.close()
+      if (e instanceof PrinterError && e.kind === 'blocked') {
+        setPrinterConfig({ ...cfg, transport: 'form' })
+        throw new PrinterError('Autre méthode d\u2019envoi activée : touchez encore « Imprimer ».', 'printer')
+      }
+      throw e
+    }
+    return 'epos' as const
+  }
   await printWithBrowser(client, note, settings)
   return 'browser' as const
 }

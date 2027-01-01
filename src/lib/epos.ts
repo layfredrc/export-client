@@ -4,7 +4,7 @@ import type { Client, Settings } from './clients'
 import { renderTicketCanvas, toBase64, toMonoRaster } from './ticket-raster'
 
 export class PrinterError extends Error {
-  constructor(message: string, public kind: 'unreachable' | 'printer' | 'config') { super(message) }
+  constructor(message: string, public kind: 'unreachable' | 'printer' | 'config' | 'blocked') { super(message) }
 }
 
 const MESSAGES: Record<string, string> = {
@@ -72,7 +72,7 @@ export async function sendEpos(host: string, xml: string, timeoutMs = 15000) {
     // sends no CORS headers). Send the job as a "simple" request the browser lets through
     // without asking the printer first; we just can't read whether it printed.
     if (await sendBlind(url, xml)) return 'sent' as const
-    throw new PrinterError('Safari refuse la connexion à l\u2019imprimante.', 'unreachable')
+    throw new PrinterError('Safari refuse la connexion à l\u2019imprimante.', 'blocked')
   } finally {
     clearTimeout(t)
   }
@@ -94,10 +94,45 @@ async function sendBlind(url: string, xml: string) {
   }
 }
 
-export async function printEpos(client: Client, note: string, settings: Settings, host: string) {
+/**
+ * Ouvre tout de suite (pendant le toucher, sinon Safari bloque) l'onglet qui recevra le ticket
+ * en mode « form ». À appeler avant tout await.
+ */
+export const openPrintTab = () => window.open('', 'epos-print')
+
+/**
+ * Envoie le ticket par un formulaire posté dans un onglet : c'est une navigation normale, que Safari
+ * autorise vers l'imprimante une fois son certificat accepté (« Autoriser l'imprimante »), alors
+ * qu'il refuse la même requête faite par la page. En text/plain, « nom=valeur » recompose le XML
+ * tel quel si l'on coupe au premier « = ». On ne peut pas lire la réponse : l'onglet se ferme seul.
+ */
+export function postEposForm(win: Window | null, host: string, xml: string) {
+  if (!cleanHost(host)) throw new PrinterError('Adresse IP de l’imprimante non renseignée.', 'config')
+  if (!win) throw new PrinterError('Safari a bloqué l’onglet d’impression.', 'printer')
+  const cut = xml.indexOf('=')
+  const form = document.createElement('form')
+  form.method = 'POST'
+  form.enctype = 'text/plain'
+  form.acceptCharset = 'utf-8'
+  form.target = 'epos-print'
+  form.action = `${printerOrigin(host)}/cgi-bin/epos/service.cgi?devid=local_printer&timeout=10000`
+  form.style.display = 'none'
+  const input = document.createElement('input')
+  input.type = 'hidden'
+  input.name = xml.slice(0, cut)
+  input.value = xml.slice(cut + 1)
+  form.append(input)
+  document.body.append(form)
+  form.submit()
+  form.remove()
+  setTimeout(() => { try { win.close() } catch { /* déjà fermé */ } window.focus() }, 4000)
+}
+
+export async function printEpos(client: Client, note: string, settings: Settings, host: string, tab?: Window | null) {
   const canvas = await renderTicketCanvas(client, note, settings)
   const { width, height } = canvas
   const rgba = canvas.getContext('2d')!.getImageData(0, 0, width, height).data
   const xml = buildEposXml(toBase64(toMonoRaster(rgba, width, height)), width, height)
+  if (tab !== undefined) { postEposForm(tab, host, xml); return 'sent' as const }
   return sendEpos(host, xml)
 }

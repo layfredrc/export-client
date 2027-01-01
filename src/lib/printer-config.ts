@@ -3,7 +3,9 @@
 import { useSyncExternalStore } from 'react'
 
 export type PrintMode = 'browser' | 'epos'
-export type PrinterConfig = { mode: PrintMode; host: string }
+// transport « form » : Safari refuse à la page d'envoyer elle-même les données à l'imprimante
+// (certificat auto-signé) ; on les lui poste alors dans un onglet, comme une page normale.
+export type PrinterConfig = { mode: PrintMode; host: string; transport?: 'fetch' | 'form' }
 
 const KEY = 'repclients.printer.v1'
 const isTouch = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
