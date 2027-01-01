@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ClipboardPaste, Plus, Trash2 } from 'lucide-react'
+import { BookOpen, ClipboardPaste, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -36,6 +36,15 @@ export function MenuDialog({ open, onOpenChange, menu, onSave }: Props) {
     toast.success(`${parsed.length} plat${parsed.length > 1 ? 's' : ''} ajouté${parsed.length > 1 ? 's' : ''}`, { description: `dont ${parsed.filter(p => p.rate === 20).length} à 20 % (alcool). Vérifiez les taux.` })
   }
 
+  /** Carte actuelle de Baan Thai 2 (transcrite du PDF), servie avec l'appli. */
+  const loadBaanThai2 = async () => {
+    if (items.length && !confirm('Remplacer la carte actuelle par celle de Baan Thai 2 ?')) return
+    try {
+      const r = await fetch('/cartes/baan-thai-2.txt', { cache: 'no-store' })
+      importText(await r.text(), true)
+    } catch { toast.error('Carte introuvable') }
+  }
+
   const onFile = async (f?: File) => {
     if (!f) return
     importText(decode(await f.arrayBuffer()), items.length === 0)
@@ -53,6 +62,7 @@ export function MenuDialog({ open, onOpenChange, menu, onSave }: Props) {
         </DialogHeader>
 
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={loadBaanThai2}><BookOpen /> Carte Baan Thai 2</Button>
           <Button variant="outline" size="sm" onClick={() => setShowPaste(v => !v)}><ClipboardPaste /> Coller une carte</Button>
           <Button variant="outline" size="sm" asChild>
             <label className="cursor-pointer">Fichier CSV / texte<input type="file" accept=".csv,.txt,text/csv,text/plain" className="hidden" onChange={e => onFile(e.target.files?.[0])} /></label>

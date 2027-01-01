@@ -1,0 +1,118 @@
+Nems poulet (4 pièces);6;10;Entrées
+Nems crevette (4 pièces);7;10;Entrées
+Samoussa bœuf (3 pièces);5,50;10;Entrées
+Gyoza poulet ou végé (5 pièces);6;10;Entrées
+Tempuras crevette (4 pièces);6,50;10;Entrées
+Raviolis crevette (4 pièces);7;10;Entrées
+Beignets calamars (6 pièces);6;10;Entrées
+Assortiment Baan Thaï;12;10;Entrées
+Saucisses thaï;11;10;Entrées thaï
+Galettes de poisson;10;10;Entrées thaï
+Bœuf séché thaï;12;10;Entrées thaï
+Porc séché thaï;11;10;Entrées thaï
+Salade de papaye;12;10;Entrées thaï
+Salade de papaye crevette;14;10;Entrées thaï
+Laab poulet crispy;12;10;Entrées thaï
+Laab bœuf cru;13;10;Entrées thaï
+Ailes de poulet frits (6 pièces);9;10;Entrées thaï
+Brochettes poulet satay (3 pièces);10,50;10;Entrées thaï
+Curry rouge ou vert poulet;13;10;Nos épices
+Curry rouge ou vert bœuf;14;10;Nos épices
+Curry rouge ou vert crevette;14;10;Nos épices
+Curry rouge ou vert végétarien;11;10;Nos épices
+Tom Yam Kung poulet;14;10;Nos épices
+Tom Yam Kung crevette;16;10;Nos épices
+Sauté au curry thaï avec riz, poulet;15;10;Nos épices
+Sauté au curry thaï avec riz, crevette;16,50;10;Nos épices
+Pad thaï poulet;14;10;Wok
+Pad thaï bœuf;15;10;Wok
+Pad thaï crevette;16;10;Wok
+Pad thaï végétarien;13;10;Wok
+Pad See Ew poulet;14,50;10;Wok
+Pad See Ew bœuf;15,50;10;Wok
+Pad See Ew crevette;16;10;Wok
+Pad See Ew végétarien;14;10;Wok
+Pad Ka Prao bœuf;15;10;Wok
+Pad Ka Prao poulet;14;10;Wok
+Pad Ka Prao porc;14;10;Wok
+Loc Lac bœuf;15;10;Wok
+Loc Lac poulet;14,50;10;Wok
+Entrecôte Sua Long Hai;21;10;Viandes
+Canard croustillant thaï;18;10;Viandes
+Poulet croustillant du chef;12;10;Viandes
+Bœuf sauté thaï;14;10;Viandes
+Poulet sauté thaï;12;10;Viandes
+Bœuf sauté aux oignons;14;10;Viandes
+Poitrine de porc croustillante aux légumes;14;10;Viandes
+Chou croquant sauté thaï;12;10;Légumes
+Bo Bun poulet;13;10;À la carte
+Bo Bun bœuf;14;10;À la carte
+Bo Bun crevette;15;10;À la carte
+Riz sauté thaï poulet;14;10;À la carte
+Riz sauté thaï bœuf;15;10;À la carte
+Riz sauté thaï crevette;16;10;À la carte
+Riz sauté thaï végétarien;13;10;À la carte
+Nouilles sautées thaï poulet;14;10;À la carte
+Nouilles sautées thaï bœuf;15;10;À la carte
+Nouilles sautées thaï crevette;16;10;À la carte
+Nouilles sautées thaï végétarien;13;10;À la carte
+Crevettes sautées thaï;14,50;10;À la carte
+Crevettes sel et poivre;15,50;10;À la carte
+Riz nature;3;10;Accompagnements
+Riz rouge;3,50;10;Accompagnements
+Riz gluant;5;10;Accompagnements
+Riz cantonnais;7;10;Accompagnements
+Nouilles sautées;9;10;Accompagnements
+Mango rice;9,50;10;Desserts
+Beignet de banane sauce chocolat;8;10;Desserts
+Banane flambée au cognac;10;10;Desserts
+Perle de tapioca au lait de coco, banane;7;10;Desserts
+Perle de tapioca au lait de coco, mangue;8;10;Desserts
+Perle de coco;6;10;Desserts
+Gingembre confit;5;10;Desserts
+Litchis;5;10;Desserts
+Mochi glacé (2 pièces);6;10;Desserts
+Nougat sésame;5;10;Desserts
+Gâteau Bayteuil;5;10;Desserts
+Mochi découverte (4 pièces);7;10;Desserts
+Nems Nutella (3 pièces);6;10;Desserts
+Kir;6;20;Apéritifs
+Martini rouge ou blanc;5;20;Apéritifs
+Porto (4 cl);5;20;Apéritifs
+Ricard (4 cl);6;20;Apéritifs
+Vodka (4 cl);6;20;Apéritifs
+Whisky (4 cl);8;20;Apéritifs
+Verre de vin rouge ou blanc (12 cl);6;20;Apéritifs
+Côtes du Rhône 37,5 cl;14;20;Vins
+Côtes du Rhône 75 cl;24;20;Vins
+Bordeaux 37,5 cl;14;20;Vins
+Bordeaux 75 cl;24;20;Vins
+Saint-Émilion 37,5 cl;16;20;Vins
+Saint-Émilion 75 cl;28;20;Vins
+Chardonnay 37,5 cl;13,50;20;Vins
+Chardonnay 75 cl;22;20;Vins
+Chablis 37,5 cl;16;20;Vins
+Chablis 75 cl;30;20;Vins
+Côtes de Provence rosé 37,5 cl;14;20;Vins
+Côtes de Provence rosé 75 cl;22;20;Vins
+Champagne Nicolas Feuillatte 75 cl;45;20;Champagne
+Champagne G.H. Mumm 75 cl;70;20;Champagne
+Singha;5,50;20;Bières
+Chang;5,50;20;Bières
+Tsingtao;4,50;20;Bières
+Saké;4;20;Digestifs
+Calvados;6,50;20;Digestifs
+Cognac;10;20;Digestifs
+Rhum;8;20;Digestifs
+Get 27;8;20;Digestifs
+Evian 50 cl;3,50;10;Softs
+Evian 1 L;6;10;Softs
+Soda (Coca, Sprite, Orangina, Ice Tea);4;10;Softs
+San Pellegrino 50 cl;5;10;Softs
+San Pellegrino 1 L;6,50;10;Softs
+Jus exotique (litchi, mangue, coco);5;10;Softs
+Cha Nom Yen (thé thaï au lait glacé);6,50;10;Softs
+Carafe thé citron;8,50;10;Softs
+Thé menthe;5,50;10;Boissons chaudes
+Thé jasmin;4;10;Boissons chaudes
+Café;2,50;10;Boissons chaudes
