@@ -67,12 +67,31 @@ export async function sendEpos(host: string, xml: string, timeoutMs = 15000) {
     if (!r.ok && !text.includes('<response')) throw new PrinterError(`L’imprimante a répondu ${r.status}.`, 'printer')
   } catch (e) {
     if (e instanceof PrinterError) throw e
+    clearTimeout(t)
+    // Safari reached the printer but refused to let us read its answer (often a printer that
+    // sends no CORS headers). Send the job as a "simple" request the browser lets through
+    // without asking the printer first; we just can't read whether it printed.
+    if (await sendBlind(url, xml)) return 'sent' as const
     throw new PrinterError('Imprimante injoignable.', 'unreachable')
   } finally {
     clearTimeout(t)
   }
   const res = parseEposResponse(text)
   if (!res.ok) throw new PrinterError(MESSAGES[res.code] ?? `Erreur de l’imprimante (${res.code || 'inconnue'}).`, 'printer')
+  return 'printed' as const
+}
+
+async function sendBlind(url: string, xml: string) {
+  const ctrl = new AbortController()
+  const t = setTimeout(() => ctrl.abort(), 10000)
+  try {
+    await fetch(url, { method: 'POST', mode: 'no-cors', body: new Blob([xml], { type: 'text/plain' }), signal: ctrl.signal })
+    return true
+  } catch {
+    return false
+  } finally {
+    clearTimeout(t)
+  }
 }
 
 export async function printEpos(client: Client, note: string, settings: Settings, host: string) {
@@ -80,5 +99,5 @@ export async function printEpos(client: Client, note: string, settings: Settings
   const { width, height } = canvas
   const rgba = canvas.getContext('2d')!.getImageData(0, 0, width, height).data
   const xml = buildEposXml(toBase64(toMonoRaster(rgba, width, height)), width, height)
-  await sendEpos(host, xml)
+  return sendEpos(host, xml)
 }

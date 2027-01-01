@@ -55,8 +55,9 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave, shared }:
   const test = async () => {
     setTesting(true)
     try {
-      await printEpos(SAMPLE, 'Ticket de test', s, printer.host)
-      toast.success('Ticket de test imprimé')
+      const r = await printEpos(SAMPLE, 'Ticket de test', s, printer.host)
+      if (r === 'printed') toast.success('Ticket de test imprimé')
+      else toast.success('Ticket de test envoyé', { description: 'L\u2019imprimante ne confirme pas : vérifiez qu\u2019il est bien sorti.' })
     } catch (e) {
       const err = e instanceof PrinterError ? e : new PrinterError('Impression impossible.', 'printer')
       toast.error(err.message, {
