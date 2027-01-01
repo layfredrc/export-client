@@ -296,6 +296,7 @@ export function NoteDialog({ open, onOpenChange, settings, site, client, onEditM
                 ) : !cli.name && !cli.company ? (
                   <p className="text-muted-foreground text-xs">Laissé vide : la note garde un espace où le client écrit lui-même son nom et son adresse.</p>
                 ) : null}
+                {!site.lines.trim() && <p className="flex gap-1.5 text-xs text-amber-700 dark:text-amber-400"><AlertTriangle className="size-4 shrink-0" /> Adresse de {site.name} non renseignée (menu ☰ → Ticket &amp; imprimante).</p>}
                 {!site.siret && <p className="flex gap-1.5 text-xs text-amber-700 dark:text-amber-400"><AlertTriangle className="size-4 shrink-0" /> SIRET de {site.name} non renseigné (menu ☰ → Ticket &amp; imprimante).</p>}
               </div>
 

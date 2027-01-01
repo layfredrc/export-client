@@ -36,11 +36,23 @@ export const DEFAULT_SETTINGS: Settings = {
   date: true,
 }
 
+const KNOWN_SITES: Site[] = [
+  { id: 'bt88', name: 'Baan Thai 88', lines: '', siret: '90949684600017', tva: 'FR54909496846' },
+  { id: 'bt2', name: 'Baan Thai 2', lines: '', siret: '93332005300012', tva: 'FR75933320053' },
+]
+
 export function withDefaults(s?: Partial<Settings> | null): Settings {
   const o = { ...DEFAULT_SETTINGS, ...(s ?? {}) }
   if (!o.name) o.name = DEFAULT_SETTINGS.name
   if (o.logo === 'logo.png') o.logo = '/logo.png'
   if (!Array.isArray(o.sites) || !o.sites.length) o.sites = [{ id: 'bt88', name: o.name, lines: o.lines, siret: '', tva: '' }]
+  // Les deux restaurants et leurs identifiants légaux, présents d'office (un champ déjà rempli n'est jamais écrasé).
+  o.sites = o.sites.map(x => ({ ...x }))
+  for (const k of KNOWN_SITES) {
+    const x = o.sites.find(y => y.id === k.id)
+    if (!x) o.sites.push({ ...k })
+    else { x.siret ||= k.siret; x.tva ||= k.tva }
+  }
   if (!Array.isArray(o.menu)) o.menu = []
   return o
 }
