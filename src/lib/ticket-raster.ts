@@ -108,75 +108,66 @@ const sameDay = (iso: string, d: Date) => iso === d.toISOString().slice(0, 10) |
 export async function renderNoteCanvas(n: Note, s: Settings, duplicate = false): Promise<HTMLCanvasElement> {
   const base = baseSize(s)
   const small = Math.round(base * 0.85)
-  const thin = { kind: 'rule', w: 2, gap: 2 * DOTS_PER_MM } as const
-  const thick = { kind: 'rule', w: 5, gap: 2 * DOTS_PER_MM } as const
-  const legal = [n.site.siret && `SIRET ${fmtSiret(n.site.siret)}`, n.site.tva && `TVA ${fmtTva(n.site.tva)}`].filter(Boolean) as string[]
+  const tiny = Math.round(base * 0.72)
+  const rule = (gap = 3) => ({ kind: 'rule', w: 2, gap: gap * DOTS_PER_MM }) as const
   const logo = printLogoOf(s, n.site.id)
   const img = logo ? await loadImage(logo) : null
 
   const blocks: Block[] = []
   if (img) blocks.push({ kind: 'image', img })
-  blocks.push(thick)
-  blocks.push({ kind: 'text', text: n.site.name.toUpperCase(), size: base * 1.3, bold: true, align: 'center', gap: 4 })
-  if (n.site.lines) blocks.push({ kind: 'text', text: n.site.lines.toUpperCase(), size: small, align: 'center', gap: 0 })
-  legal.forEach((l, i) => blocks.push({ kind: 'text', text: l, size: small, align: 'center', gap: i === legal.length - 1 ? 3 * DOTS_PER_MM : 0 }))
+  blocks.push({ kind: 'text', text: n.site.name, size: base * 1.15, bold: true, align: 'center', gap: 2 })
+  if (n.site.lines) blocks.push({ kind: 'text', text: n.site.lines, size: small, align: 'center', gap: 0 })
+  const legal = [n.site.siret && `SIRET ${fmtSiret(n.site.siret)}`, n.site.tva && `TVA ${fmtTva(n.site.tva)}`].filter(Boolean) as string[]
+  for (const l of legal) blocks.push({ kind: 'text', text: l, size: tiny, align: 'center', gap: 0 })
+  blocks.push(rule(5))
 
   const created = new Date(n.created)
-  const when = `${created.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} ${created.toLocaleTimeString('fr-FR')}`
-  blocks.push({ kind: 'text', text: when, size: Math.round(base * 0.8), align: 'center', gap: 6 })
-  blocks.push(thin)
-  blocks.push({ kind: 'text', text: duplicate ? 'NOTE DE RESTAURANT · DUPLICATA' : 'NOTE DE RESTAURANT', size: small, bold: true, align: 'center', gap: 6 })
-  const covers = `${n.covers} COUVERT${n.covers > 1 ? 'S' : ''}`
-  blocks.push({ kind: 'text', text: n.mode === 'simple' ? `REPAS · ${covers}` : covers, size: base * 1.5, bold: true, gap: 2 })
-  if (!sameDay(n.date, created)) blocks.push({ kind: 'text', text: `Repas du ${frDate(n.date)}`, size: small, gap: 2 })
+  const time = created.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  blocks.push({ kind: 'row', left: `${created.toLocaleDateString('fr-FR')} · ${time}`, right: `${n.covers} couvert${n.covers > 1 ? 's' : ''}`, size: small, gap: 0 })
+  if (!sameDay(n.date, created)) blocks.push({ kind: 'text', text: `Repas du ${frDate(n.date)}`, size: small, gap: 0 })
+  if (duplicate) blocks.push({ kind: 'text', text: 'Duplicata', size: small, bold: true, gap: 0 })
+  blocks.push(rule())
 
   const t = totals(n.lines)
   const codes = rateCodes(t)
-  const lines = n.lines.filter(l => l.qty > 0)
-  blocks.push(thick)
-  blocks.push({ kind: 'cols', size: small, bold: true, gap: 0, cells: [
-    { text: 'QTE', x: 0 }, { text: 'DESIGNATION', x: 0.13 }, { text: 'MONTANT', x: 0.93, align: 'right' }, { text: 'T', x: 1, align: 'right' },
-  ] })
-  blocks.push({ ...thin, gap: DOTS_PER_MM * 1.5 })
-  for (const l of lines) {
-    blocks.push({ kind: 'cols', size: small, gap: l.qty > 1 ? 0 : 5, cells: [
-      { text: String(l.qty), x: 0.04 }, { text: l.label, x: 0.13, wrap: true },
-      { text: money(l.unit * l.qty), x: 0.93, align: 'right' }, { text: codes.get(l.rate) ?? '', x: 1, align: 'right' },
+  const multi = t.byRate.length > 1
+  for (const l of n.lines.filter(l => l.qty > 0)) {
+    blocks.push({ kind: 'cols', size: small, gap: l.qty > 1 ? 0 : 6, cells: [
+      { text: String(l.qty), x: 0 }, { text: l.label, x: 0.08, wrap: true },
+      { text: money(l.unit * l.qty), x: multi ? 0.95 : 1, align: 'right' },
+      ...(multi ? [{ text: codes.get(l.rate) ?? '', x: 1, align: 'right' as const }] : []),
     ] })
-    if (l.qty > 1) blocks.push({ kind: 'cols', size: Math.round(base * 0.75), gap: 5, cells: [{ text: `${l.qty} x ${money(l.unit)}`, x: 0.13 }] })
+    if (l.qty > 1) blocks.push({ kind: 'cols', size: tiny, gap: 6, cells: [{ text: `${money(l.unit)} l'unité`, x: 0.08 }] })
   }
-  blocks.push(thick)
-  blocks.push({ kind: 'row', left: 'TOTAL TTC', right: `${money(t.ttc)} €`, size: base * 1.35, bold: true, gap: 2 })
-  blocks.push(thin)
-  const count = lines.reduce((a, l) => a + l.qty, 0)
-  blocks.push({ kind: 'text', text: `Nombre d'articles : ${count}`, size: small, gap: 0 })
-  blocks.push(thin)
+  blocks.push(rule())
+  blocks.push({ kind: 'row', left: 'Total TTC', right: `${money(t.ttc)} €`, size: base * 1.25, bold: true, gap: 3 * DOTS_PER_MM })
 
-  const vat = (c: string[], bold = false): Block => ({ kind: 'cols', size: small, bold, gap: 0, cells: [
-    { text: c[0], x: 0 }, { text: c[1], x: 0.33, align: 'right' }, { text: c[2], x: 0.56, align: 'right' }, { text: c[3], x: 0.78, align: 'right' }, { text: c[4], x: 1, align: 'right' },
+  // TVA par taux, en petit : HT et montant de TVA.
+  for (const r of t.byRate) {
+    blocks.push({ kind: 'cols', size: tiny, gap: 0, cells: [
+      { text: `${multi ? codes.get(r.rate) + '  ' : ''}TVA ${rateLabel(r.rate)}`, x: 0 },
+      { text: `HT ${money(r.ht)}`, x: 0.72, align: 'right' }, { text: `TVA ${money(r.tva)}`, x: 1, align: 'right' },
+    ] })
+  }
+  if (multi) blocks.push({ kind: 'cols', size: tiny, bold: true, gap: 0, cells: [
+    { text: 'Total', x: 0 }, { text: `HT ${money(t.ht)}`, x: 0.72, align: 'right' }, { text: `TVA ${money(t.tva)}`, x: 1, align: 'right' },
   ] })
-  blocks.push(vat(['CODE', 'TAUX', 'HT', 'TVA', 'TTC'], true))
-  for (const r of t.byRate) blocks.push(vat([codes.get(r.rate) ?? '', rateLabel(r.rate).replace(' ', ''), money(r.ht), money(r.tva), money(r.ttc)]))
-  blocks.push(vat(['Totaux', '', money(t.ht), money(t.tva), money(t.ttc)], true))
-  blocks.push(thin)
+  blocks.push(rule(5))
 
   const c = n.client
   if (c.name || c.company || c.address) {
-    blocks.push({ kind: 'text', text: 'CLIENT', size: small, bold: true, gap: 0 })
     for (const v of [c.company, c.name, c.address]) if (v.trim()) blocks.push({ kind: 'text', text: v.trim(), size: small, gap: 0 })
   } else {
     // Espace que le client remplit lui-même (admis en restauration sous 150 € HT).
-    blocks.push({ kind: 'text', text: 'Nom / société du client :', size: small, gap: 0 })
+    blocks.push({ kind: 'text', text: 'Nom / société', size: tiny, gap: 0 })
     blocks.push({ kind: 'space', h: 7 * DOTS_PER_MM })
-    blocks.push({ kind: 'text', text: 'Adresse :', size: small, gap: 0 })
+    blocks.push({ kind: 'text', text: 'Adresse', size: tiny, gap: 0 })
     blocks.push({ kind: 'space', h: 11 * DOTS_PER_MM })
   }
-  if (s.footer) {
-    blocks.push(thin)
-    blocks.push({ kind: 'text', text: s.footer, size: small, align: 'center' })
-  }
-  // Numéro à la suite (obligatoire), en référence discrète comme sur un ticket de caisse.
-  if (/^\d{4}-\d+$/.test(n.number)) blocks.push({ kind: 'text', text: `Réf. note ${n.number}${duplicate ? ' · duplicata' : ''}`, size: Math.round(base * 0.75), gap: 0 })
+  blocks.push({ kind: 'rule', w: 0, gap: 4 * DOTS_PER_MM })
+  if (s.footer) blocks.push({ kind: 'text', text: s.footer, size: small, align: 'center', gap: 2 })
+  // Numéro à la suite (obligatoire), en référence discrète en pied de ticket.
+  if (/^\d{4}-\d+$/.test(n.number)) blocks.push({ kind: 'text', text: `Note ${n.number}`, size: tiny, align: 'center', gap: 0 })
   return renderBlocks(blocks, s)
 }
 
