@@ -42,11 +42,16 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): st
   return out
 }
 
+/** Une colonne : x en fraction de la largeur (bord gauche, ou bord droit si align = right). wrap : le texte passe à la ligne avant la colonne suivante. */
+export type Cell = { text: string; x: number; align?: 'left' | 'right'; wrap?: boolean }
+
 export type Block =
   | { kind: 'text'; text: string; size: number; bold?: boolean; align?: 'left' | 'center'; gap?: number }
   | { kind: 'row'; left: string; right: string; size: number; bold?: boolean; gap?: number }
   | { kind: 'box'; text: string; size: number; bold?: boolean }
   | { kind: 'dash'; gap: number }
+  | { kind: 'rule'; w: number; gap: number }
+  | { kind: 'cols'; cells: Cell[]; size: number; bold?: boolean; gap?: number }
   | { kind: 'space'; h: number }
   | { kind: 'image'; img: HTMLImageElement }
 
@@ -87,43 +92,78 @@ export async function renderTicketCanvas(c: Client, note: string, s: Settings, n
   return renderBlocks(blocks, s)
 }
 
+const spaced = (v: string, groups: number[]) => {
+  const d = v.replace(/\s/g, ''); let i = 0
+  return groups.map(g => d.slice(i, (i += g))).filter(Boolean).join(' ') + (i < d.length ? ' ' + d.slice(i) : '')
+}
+const fmtSiret = (v: string) => spaced(v, [3, 3, 3, 5])
+const fmtTva = (v: string) => spaced(v, [4, 3, 3, 3])
+const sameDay = (iso: string, d: Date) => iso === d.toISOString().slice(0, 10) || iso === d.toLocaleDateString('sv-SE')
+
 /**
- * Note de restaurant : entête avec SIRET et n° de TVA, numéro, date du repas, lignes,
- * total TTC, tableau de TVA par taux, puis l'identité du client (ou un espace pour l'écrire).
+ * Note de restaurant, mise en page d'un ticket de caisse : entête et mentions légales,
+ * date, nombre de couverts, tableau des articles, total TTC, récapitulatif de TVA par taux,
+ * client (ou un espace pour l'écrire) et référence de la note en pied de ticket.
  */
 export async function renderNoteCanvas(n: Note, s: Settings, duplicate = false): Promise<HTMLCanvasElement> {
   const base = baseSize(s)
-  const small = base * 0.85
-  const legal = [n.site.siret && `SIRET ${n.site.siret}`, n.site.tva && `TVA ${n.site.tva}`].filter(Boolean) as string[]
-  const blocks = await headerBlocks({ ...s, name: n.site.name, lines: n.site.lines, logo: printLogoOf(s, n.site.id) }, base, legal)
-  blocks.push({ kind: 'dash', gap: 2 * DOTS_PER_MM })
-  blocks.push({ kind: 'text', text: `NOTE N° ${n.number}`, size: base * 1.25, bold: true, align: 'center', gap: 4 })
-  if (duplicate) blocks.push({ kind: 'text', text: 'DUPLICATA', size: base, bold: true, align: 'center', gap: 4 })
-  blocks.push({ kind: 'row', left: `Repas ${frDate(n.date)}`, right: `${n.covers} couvert${n.covers > 1 ? 's' : ''}`, size: base })
+  const small = Math.round(base * 0.85)
+  const thin = { kind: 'rule', w: 2, gap: 2 * DOTS_PER_MM } as const
+  const thick = { kind: 'rule', w: 5, gap: 2 * DOTS_PER_MM } as const
+  const legal = [n.site.siret && `SIRET ${fmtSiret(n.site.siret)}`, n.site.tva && `TVA ${fmtTva(n.site.tva)}`].filter(Boolean) as string[]
+  const logo = printLogoOf(s, n.site.id)
+  const img = logo ? await loadImage(logo) : null
+
+  const blocks: Block[] = []
+  if (img) blocks.push({ kind: 'image', img })
+  blocks.push(thick)
+  blocks.push({ kind: 'text', text: n.site.name.toUpperCase(), size: base * 1.3, bold: true, align: 'center', gap: 4 })
+  if (n.site.lines) blocks.push({ kind: 'text', text: n.site.lines.toUpperCase(), size: small, align: 'center', gap: 0 })
+  legal.forEach((l, i) => blocks.push({ kind: 'text', text: l, size: small, align: 'center', gap: i === legal.length - 1 ? 3 * DOTS_PER_MM : 0 }))
+
   const created = new Date(n.created)
-  blocks.push({ kind: 'text', text: `Émise le ${created.toLocaleDateString('fr-FR')} à ${created.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`, size: small })
-  blocks.push({ kind: 'dash', gap: 2 * DOTS_PER_MM })
+  const when = `${created.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} ${created.toLocaleTimeString('fr-FR')}`
+  blocks.push({ kind: 'text', text: when, size: Math.round(base * 0.8), align: 'center', gap: 6 })
+  blocks.push(thin)
+  blocks.push({ kind: 'text', text: duplicate ? 'NOTE DE RESTAURANT · DUPLICATA' : 'NOTE DE RESTAURANT', size: small, bold: true, align: 'center', gap: 6 })
+  const covers = `${n.covers} COUVERT${n.covers > 1 ? 'S' : ''}`
+  blocks.push({ kind: 'text', text: n.mode === 'simple' ? `REPAS · ${covers}` : covers, size: base * 1.5, bold: true, gap: 2 })
+  if (!sameDay(n.date, created)) blocks.push({ kind: 'text', text: `Repas du ${frDate(n.date)}`, size: small, gap: 2 })
 
   const t = totals(n.lines)
   const codes = rateCodes(t)
-  for (const l of n.lines) {
-    if (!(l.qty > 0)) continue
-    blocks.push({ kind: 'row', left: l.qty > 1 ? `${l.qty} x ${l.label}` : l.label, right: `${money(l.unit * l.qty)} ${codes.get(l.rate) ?? ''}`, size: base, gap: 0 })
-    if (l.qty > 1) blocks.push({ kind: 'text', text: `   ${money(l.unit)} € l'unité`, size: small, gap: 2 })
+  const lines = n.lines.filter(l => l.qty > 0)
+  blocks.push(thick)
+  blocks.push({ kind: 'cols', size: small, bold: true, gap: 0, cells: [
+    { text: 'QTE', x: 0 }, { text: 'DESIGNATION', x: 0.13 }, { text: 'MONTANT', x: 0.93, align: 'right' }, { text: 'T', x: 1, align: 'right' },
+  ] })
+  blocks.push({ ...thin, gap: DOTS_PER_MM * 1.5 })
+  for (const l of lines) {
+    blocks.push({ kind: 'cols', size: small, gap: l.qty > 1 ? 0 : 5, cells: [
+      { text: String(l.qty), x: 0.04 }, { text: l.label, x: 0.13, wrap: true },
+      { text: money(l.unit * l.qty), x: 0.93, align: 'right' }, { text: codes.get(l.rate) ?? '', x: 1, align: 'right' },
+    ] })
+    if (l.qty > 1) blocks.push({ kind: 'cols', size: Math.round(base * 0.75), gap: 5, cells: [{ text: `${l.qty} x ${money(l.unit)}`, x: 0.13 }] })
   }
-  blocks.push({ kind: 'dash', gap: 2 * DOTS_PER_MM })
-  blocks.push({ kind: 'row', left: 'TOTAL TTC', right: `${money(t.ttc)} €`, size: base * 1.35, bold: true, gap: 6 })
-  blocks.push({ kind: 'row', left: 'TVA', right: 'HT      TVA', size: small, bold: true, gap: 0 })
-  for (const r of t.byRate) {
-    blocks.push({ kind: 'row', left: `${codes.get(r.rate)} ${rateLabel(r.rate)}`, right: `${money(r.ht).padStart(8)} ${money(r.tva).padStart(8)}`, size: small, gap: 0 })
-  }
-  blocks.push({ kind: 'row', left: 'Total', right: `${money(t.ht).padStart(8)} ${money(t.tva).padStart(8)}`, size: small, bold: true })
-  blocks.push({ kind: 'dash', gap: 2 * DOTS_PER_MM })
+  blocks.push(thick)
+  blocks.push({ kind: 'row', left: 'TOTAL TTC', right: `${money(t.ttc)} €`, size: base * 1.35, bold: true, gap: 2 })
+  blocks.push(thin)
+  const count = lines.reduce((a, l) => a + l.qty, 0)
+  blocks.push({ kind: 'text', text: `Nombre d'articles : ${count}`, size: small, gap: 0 })
+  blocks.push(thin)
+
+  const vat = (c: string[], bold = false): Block => ({ kind: 'cols', size: small, bold, gap: 0, cells: [
+    { text: c[0], x: 0 }, { text: c[1], x: 0.33, align: 'right' }, { text: c[2], x: 0.56, align: 'right' }, { text: c[3], x: 0.78, align: 'right' }, { text: c[4], x: 1, align: 'right' },
+  ] })
+  blocks.push(vat(['CODE', 'TAUX', 'HT', 'TVA', 'TTC'], true))
+  for (const r of t.byRate) blocks.push(vat([codes.get(r.rate) ?? '', rateLabel(r.rate).replace(' ', ''), money(r.ht), money(r.tva), money(r.ttc)]))
+  blocks.push(vat(['Totaux', '', money(t.ht), money(t.tva), money(t.ttc)], true))
+  blocks.push(thin)
 
   const c = n.client
   if (c.name || c.company || c.address) {
-    blocks.push({ kind: 'text', text: 'Client', size: small, bold: true, gap: 0 })
-    for (const v of [c.company, c.name, c.address]) if (v.trim()) blocks.push({ kind: 'text', text: v.trim(), size: base, gap: 0 })
+    blocks.push({ kind: 'text', text: 'CLIENT', size: small, bold: true, gap: 0 })
+    for (const v of [c.company, c.name, c.address]) if (v.trim()) blocks.push({ kind: 'text', text: v.trim(), size: small, gap: 0 })
   } else {
     // Espace que le client remplit lui-même (admis en restauration sous 150 € HT).
     blocks.push({ kind: 'text', text: 'Nom / société du client :', size: small, gap: 0 })
@@ -132,9 +172,11 @@ export async function renderNoteCanvas(n: Note, s: Settings, duplicate = false):
     blocks.push({ kind: 'space', h: 11 * DOTS_PER_MM })
   }
   if (s.footer) {
-    blocks.push({ kind: 'dash', gap: 3 * DOTS_PER_MM })
-    blocks.push({ kind: 'text', text: s.footer, size: base * 0.9, align: 'center' })
+    blocks.push(thin)
+    blocks.push({ kind: 'text', text: s.footer, size: small, align: 'center' })
   }
+  // Numéro à la suite (obligatoire), en référence discrète comme sur un ticket de caisse.
+  if (/^\d{4}-\d+$/.test(n.number)) blocks.push({ kind: 'text', text: `Réf. note ${n.number}${duplicate ? ' · duplicata' : ''}`, size: Math.round(base * 0.75), gap: 0 })
   return renderBlocks(blocks, s)
 }
 
@@ -156,6 +198,32 @@ export function renderBlocks(blocks: Block[], s: Settings): HTMLCanvasElement {
         y += b.gap / 2
         if (ctx) { for (let x = pad; x < W - pad; x += 12) ctx.fillRect(x, y, 6, 2) }
         y += b.gap / 2 + 2
+      } else if (b.kind === 'rule') {
+        y += b.gap / 2
+        ctx?.fillRect(pad, y, inner, b.w)
+        y += b.gap / 2 + b.w
+      } else if (b.kind === 'cols') {
+        const m = ctx ?? measure
+        const size = Math.round(b.size)
+        m.font = `${b.bold ? 'bold ' : ''}${size}px ${FONT}`
+        const lh = Math.round(size * 1.2)
+        const leftOf = (c: Cell) => pad + c.x * inner - (c.align === 'right' ? m.measureText(c.text).width : 0)
+        let rows = 1
+        const wrapped = b.cells.map((c, i) => {
+          if (!c.wrap) return [c.text]
+          const next = b.cells[i + 1]
+          const limit = (next ? leftOf(next) : W - pad) - (pad + c.x * inner) - size * 0.5
+          const lines = wrap(m, c.text, Math.max(limit, size * 4))
+          rows = Math.max(rows, lines.length)
+          return lines
+        })
+        if (ctx) {
+          b.cells.forEach((c, i) => wrapped[i].forEach((line, j) => {
+            const x = c.align === 'right' ? pad + c.x * inner - m.measureText(line).width : pad + c.x * inner
+            ctx.fillText(line, x, y + j * lh + size * 0.9)
+          }))
+        }
+        y += rows * lh + (b.gap ?? 2)
       } else if (b.kind === 'space') {
         y += b.h
         if (ctx) ctx.fillRect(pad, y - 4, inner, 1)
