@@ -13,6 +13,7 @@ import {
 } from '@/lib/notes'
 import { renderNoteCanvas } from '@/lib/ticket-raster'
 import { cn } from '@/lib/utils'
+import { catStyle, catVars, itemEmoji } from '@/lib/menu-style'
 
 type Props = {
   open: boolean
@@ -145,18 +146,27 @@ export function NoteDialog({ open, onOpenChange, settings, site, client, onEditM
                     </div>
                     <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1">
                       <CatChip active={!cat && !q} onClick={() => { setCat(null); setQ(''); tilesRef.current?.scrollTo({ top: 0 }) }}>Tout</CatChip>
-                      {groups.map(([k, items]) => (
-                        <CatChip key={k} active={cat === k && !q} onClick={() => { setCat(k); setQ(''); tilesRef.current?.scrollTo({ top: 0 }) }}>
-                          {k} <span className="opacity-60">{items.length}</span>
-                        </CatChip>
-                      ))}
+                      {groups.map(([k, items], i) => {
+                        const st = catStyle(k, i)
+                        return (
+                          <CatChip key={k} hue={st.hue} active={cat === k && !q} onClick={() => { setCat(k); setQ(''); tilesRef.current?.scrollTo({ top: 0 }) }}>
+                            <span aria-hidden>{st.emoji}</span> {k} <span className="opacity-60">{items.length}</span>
+                          </CatChip>
+                        )
+                      })}
                     </div>
                   </div>
                   <div ref={tilesRef} className="min-h-0 flex-1 overflow-y-auto p-3">
-                    {shown.map(([k, items]) => (
-                      <section key={k} className="mb-5">
-                        <h3 className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">{k}</h3>
-                        <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2">
+                    {shown.map(([k, items]) => {
+                      const st = catStyle(k, groups.findIndex(([g]) => g === k))
+                      return (
+                      <section key={k} className="mb-6" style={catVars(st.hue)}>
+                        <h3 className="mb-2.5 flex items-center gap-2 text-sm font-bold tracking-wide text-[var(--cat-ink)] uppercase dark:text-[var(--cat)]">
+                          <span className="grid size-7 place-items-center rounded-lg bg-[var(--cat-soft)] text-base dark:bg-[var(--cat-soft-dark)]" aria-hidden>{st.emoji}</span>
+                          {k}
+                          <span className="h-px flex-1 bg-[var(--cat)]/25" />
+                        </h3>
+                        <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5">
                           {items.map(m => {
                             const qty = qtyOf(m)
                             return (
@@ -165,24 +175,29 @@ export function NoteDialog({ open, onOpenChange, settings, site, client, onEditM
                                 type="button"
                                 onClick={() => setLines(ls => addItem(ls, m))}
                                 className={cn(
-                                  'bg-card relative flex min-h-24 flex-col justify-between rounded-xl border p-3 text-left shadow-xs transition active:scale-[0.97]',
-                                  qty ? 'border-[var(--gold)] ring-2 ring-[var(--gold)]/40' : 'hover:bg-accent',
+                                  'relative flex min-h-28 flex-col overflow-hidden rounded-2xl border-2 bg-[var(--cat-soft)] p-3 pt-3.5 text-left shadow-sm transition active:scale-[0.96] dark:bg-[var(--cat-soft-dark)]',
+                                  qty ? 'border-[var(--gold)] shadow-md ring-4 ring-[var(--gold)]/30' : 'border-transparent hover:border-[var(--cat)]/50',
                                 )}
                               >
-                                <span className="line-clamp-3 text-sm leading-snug font-medium">{m.name}</span>
-                                <span className="mt-2 flex items-end justify-between gap-1">
-                                  <span className="text-base font-semibold tabular-nums">{money(m.price)} €</span>
-                                  {m.rate === ALCOHOL_RATE && <span className="text-muted-foreground text-[10px]">TVA 20 %</span>}
+                                <span className="absolute inset-x-0 top-0 h-1.5 bg-[var(--cat)]" aria-hidden />
+                                <span className="flex items-start gap-2">
+                                  <span className="text-2xl leading-none" aria-hidden>{itemEmoji(m.name, st)}</span>
+                                  <span className="line-clamp-3 text-[15px] leading-snug font-semibold">{m.name}</span>
+                                </span>
+                                <span className="mt-auto flex items-end justify-between gap-1 pt-2">
+                                  <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-base font-bold text-[var(--cat-ink)] tabular-nums shadow-xs dark:bg-black/30 dark:text-white">{money(m.price)} €</span>
+                                  {m.rate === ALCOHOL_RATE && !qty && <span className="rounded bg-[var(--cat)]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--cat-ink)] dark:text-[var(--cat)]">TVA 20 %</span>}
                                 </span>
                                 {qty > 0 && (
-                                  <span className="absolute -top-2 -right-2 grid size-7 place-items-center rounded-full bg-[var(--gold)] text-sm font-bold text-black shadow">{qty}</span>
+                                  <span className="absolute right-2 bottom-2 grid h-8 min-w-8 place-items-center rounded-full bg-[var(--gold)] px-1.5 text-base font-extrabold text-black shadow-md">×{qty}</span>
                                 )}
                               </button>
                             )
                           })}
                         </div>
                       </section>
-                    ))}
+                      )
+                    })}
                     {!shown.some(([, items]) => items.length) && <p className="text-muted-foreground p-6 text-center text-sm">Aucun plat ne correspond.</p>}
                   </div>
                 </>
@@ -316,14 +331,17 @@ export function NoteDialog({ open, onOpenChange, settings, site, client, onEditM
   )
 }
 
-function CatChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+function CatChip({ active, onClick, children, hue }: { active: boolean; onClick: () => void; children: React.ReactNode; hue?: number }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      style={hue === undefined ? undefined : catVars(hue)}
       className={cn(
-        'shrink-0 rounded-full border px-4 py-2 text-sm font-medium whitespace-nowrap transition',
-        active ? 'border-foreground bg-foreground text-background' : 'bg-card hover:bg-accent',
+        'shrink-0 rounded-full border-2 px-4 py-2 text-sm font-semibold whitespace-nowrap transition',
+        hue === undefined
+          ? active ? 'border-foreground bg-foreground text-background' : 'bg-card hover:bg-accent'
+          : active ? 'border-[var(--cat)] bg-[var(--cat)] text-white' : 'border-transparent bg-[var(--cat-soft)] text-[var(--cat-ink)] hover:border-[var(--cat)]/50 dark:bg-[var(--cat-soft-dark)] dark:text-[var(--cat)]',
       )}
     >{children}</button>
   )
