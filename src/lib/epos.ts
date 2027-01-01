@@ -130,7 +130,11 @@ export function postEposForm(win: Window | null, host: string, xml: string) {
 }
 
 export async function printEpos(client: Client, note: string, settings: Settings, host: string, tab?: Window | null) {
-  const canvas = await renderTicketCanvas(client, note, settings)
+  return printCanvasEpos(await renderTicketCanvas(client, note, settings), host, tab)
+}
+
+/** Envoie n'importe quel ticket déjà dessiné (ticket client, note…) à l'imprimante réseau. */
+export async function printCanvasEpos(canvas: HTMLCanvasElement, host: string, tab?: Window | null) {
   const { width, height } = canvas
   const rgba = canvas.getContext('2d')!.getImageData(0, 0, width, height).data
   const xml = buildEposXml(toBase64(toMonoRaster(rgba, width, height)), width, height)

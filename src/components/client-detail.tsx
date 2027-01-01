@@ -1,4 +1,4 @@
-import { Copy, MapPin, MoreHorizontal, Pencil, Phone, Printer, Trash2, Mail, ArrowLeft } from 'lucide-react'
+import { ReceiptText, Copy, MapPin, MoreHorizontal, Pencil, Phone, Printer, Trash2, Mail, ArrowLeft } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
@@ -14,6 +14,7 @@ type Props = {
   note: string
   onNote: (v: string) => void
   onPrint: () => void
+  onBill: () => void
   onEdit: () => void
   onDelete: () => void
   onBack: () => void
@@ -22,7 +23,7 @@ type Props = {
 const mapsUrl = (c: Client) =>
   'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([c.adresse, c.cp, c.ville].filter(Boolean).join(' '))
 
-export function ClientDetail({ client: c, note, onNote, onPrint, onEdit, onDelete, onBack }: Props) {
+export function ClientDetail({ client: c, note, onNote, onPrint, onBill, onEdit, onDelete, onBack }: Props) {
   const copy = async (text: string, what: string) => {
     try { await navigator.clipboard.writeText(text); toast.success(`${what} copié`) } catch { toast.error('Copie impossible') }
   }
@@ -107,6 +108,9 @@ export function ClientDetail({ client: c, note, onNote, onPrint, onEdit, onDelet
       <div className="bg-card/80 sticky bottom-0 flex items-center gap-3 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur sm:p-5">
         <Button size="lg" className="h-12 flex-1 text-base 2xl:flex-none" onClick={onPrint}>
           <Printer /> Imprimer le ticket
+        </Button>
+        <Button size="lg" variant="outline" className="h-12" onClick={onBill}>
+          <ReceiptText /> Note
         </Button>
         <span className="text-muted-foreground hidden items-center gap-1 text-xs whitespace-nowrap 2xl:flex pointer-coarse:!hidden">
           <Kbd>Entrée</Kbd> depuis la recherche · <Kbd>Ctrl</Kbd>+<Kbd>Entrée</Kbd> depuis la note

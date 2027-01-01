@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Cloud, CloudAlert, Download, FileUp, HardDrive, Loader2, LogOut, Menu, Plus, Search, Settings2, Upload, X,
+  BookOpen, Cloud, CloudAlert, Download, History, ReceiptText, FileUp, HardDrive, Loader2, LogOut, Menu, Plus, Search, Settings2, Upload, X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -20,14 +20,19 @@ import { ClientDetail } from '@/components/client-detail'
 import { ClientFormDialog } from '@/components/client-form-dialog'
 import { ImportDialog } from '@/components/import-dialog'
 import { SettingsDialog } from '@/components/settings-dialog'
+import { NoteDialog } from '@/components/note-dialog'
+import { NotesHistoryDialog } from '@/components/notes-history-dialog'
+import { MenuDialog } from '@/components/menu-dialog'
+import { useNotes } from '@/hooks/use-notes'
+import { money, totals, type Note, type NoteDraft } from '@/lib/notes'
 import { LoginScreen } from '@/components/login-screen'
 import { Ticket } from '@/components/ticket'
 import { useStore } from '@/hooks/use-store'
-import { digits, emptyClient, fullName, search, strip, type Client, type Indexed } from '@/lib/clients'
+import { digits, emptyClient, forSite, fullName, search, siteOf, strip, type Client, type Indexed } from '@/lib/clients'
 import { toCSV } from '@/lib/csv'
-import { printTicket } from '@/lib/print'
+import { printNote, printTicket } from '@/lib/print'
 import { PrinterError, printerOrigin } from '@/lib/epos'
-import { getPrinterConfig } from '@/lib/printer-config'
+import { getPrinterConfig, usePrinterConfig } from '@/lib/printer-config'
 import { cn } from '@/lib/utils'
 
 export default function App() {
@@ -62,7 +67,15 @@ function SyncBadge() {
 
 function Workspace() {
   const store = useStore()
-  const { clients, settings, recent, mode } = store
+  const { clients, recent, mode } = store
+  const printer = usePrinterConfig()
+  // Réglages vus depuis cet appareil : entête de son restaurant (Baan Thai 88, Baan Thai 2…).
+  const settings = useMemo(() => forSite(store.settings, printer.site), [store.settings, printer.site])
+  const site = siteOf(store.settings, printer.site)
+  const notesStore = useNotes()
+  const [noteFor, setNoteFor] = useState<{ open: boolean; client: Client | null }>({ open: false, client: null })
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
 
   const [query, setQuery] = useState('')
   const [sel, setSel] = useState<{ idx: number; id?: string }>({ idx: 0 })
@@ -105,6 +118,44 @@ function Workspace() {
     setSel({ idx: 0, id: undefined })
   }
 
+  const showPrintError = (e: unknown, t?: string | number) => {
+    const cfg = getPrinterConfig()
+    const err = e instanceof PrinterError ? e : new PrinterError('Impression impossible.', 'printer')
+    toast.error(err.message, {
+      id: t,
+      duration: 12000,
+      description: err.kind === 'unreachable'
+        ? 'Vérifiez que l\u2019imprimante est allumée et sur le même Wi-Fi, puis autorisez-la une fois dans Safari.'
+        : err.kind === 'config' ? 'Renseignez son adresse IP dans « Ticket & imprimante ».' : undefined,
+      action: err.kind === 'unreachable'
+        ? { label: 'Autoriser', onClick: () => window.open(printerOrigin(cfg.host), '_blank') }
+        : { label: 'Réglages', onClick: () => setSettingsOpen(true) },
+    })
+  }
+
+  /** Émet la note (numéro définitif) puis l'imprime ; une note émise reste dans l'historique même si l'impression échoue. */
+  const issueNote = async (draft: NoteDraft) => {
+    let n: Note
+    try { n = await notesStore.create(site, draft) } catch (e) {
+      toast.error('Note non enregistrée', { description: e instanceof Error ? e.message : 'Réessayez.' })
+      return false
+    }
+    const t = getPrinterConfig().mode === 'epos' ? toast.loading(`Impression de la note ${n.number}…`) : undefined
+    try {
+      await printNote(n, settings)
+      toast.success(`Note ${n.number} émise`, { id: t, description: `${money(totals(n.lines).ttc)} € TTC` })
+    } catch (e) {
+      showPrintError(e, t)
+      toast.info(`Note ${n.number} enregistrée`, { description: 'Réimprimez-la depuis « Notes émises ».' })
+    }
+    return true
+  }
+
+  const reprintNote = async (n: Note) => {
+    const t = getPrinterConfig().mode === 'epos' ? toast.loading(`Duplicata de la note ${n.number}…`) : undefined
+    try { await printNote(n, settings, true); if (t !== undefined) toast.success('Duplicata imprimé', { id: t }) } catch (e) { showPrintError(e, t) }
+  }
+
   const printing = useRef(false)
   const doPrint = useCallback(async (c?: Client) => {
     if (!c || printing.current) return
@@ -119,17 +170,7 @@ function Workspace() {
       // Au clavier : on revient sur la recherche pour le client suivant. Sur iPad, on évite de faire surgir le clavier.
       if (!matchMedia('(pointer: coarse)').matches) { searchRef.current?.focus(); searchRef.current?.select() }
     } catch (e) {
-      const err = e instanceof PrinterError ? e : new PrinterError('Impression impossible.', 'printer')
-      toast.error(err.message, {
-        id: t,
-        duration: 12000,
-        description: err.kind === 'unreachable'
-          ? 'Vérifiez que l\u2019imprimante est allumée et sur le même Wi-Fi, puis autorisez-la une fois dans Safari.'
-          : err.kind === 'config' ? 'Renseignez son adresse IP dans « Ticket & imprimante ».' : undefined,
-        action: err.kind === 'unreachable'
-          ? { label: 'Autoriser', onClick: () => window.open(printerOrigin(cfg.host), '_blank') }
-          : { label: 'Réglages', onClick: () => setSettingsOpen(true) },
-      })
+      showPrintError(e, t)
     } finally {
       printing.current = false
     }
@@ -209,12 +250,17 @@ function Workspace() {
           <p className="text-muted-foreground text-xs">{clients.length} clients</p>
         </div>
         <SyncBadge />
+        <Button variant="outline" onClick={() => setNoteFor({ open: true, client: selected ?? null })}><ReceiptText /> <span className="hidden lg:inline">Note</span></Button>
         <Button onClick={openNew}><Plus /> <span className="hidden sm:inline">Nouveau client</span></Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="icon" aria-label="Menu"><Menu /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-60">
+            <DropdownMenuItem onSelect={() => setNoteFor({ open: true, client: null })}><ReceiptText /> Nouvelle note / fiche repas</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setHistoryOpen(true)}><History /> Notes émises</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setMenuOpen(true)}><BookOpen /> Carte &amp; TVA</DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => setImportOpen(true)}><Upload /> Importer un CSV</DropdownMenuItem>
             <DropdownMenuItem onSelect={exportCSV} disabled={!clients.length}><Download /> Exporter en CSV</DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -303,6 +349,7 @@ function Workspace() {
                 note={note}
                 onNote={setNote}
                 onPrint={() => doPrint(selected)}
+                onBill={() => setNoteFor({ open: true, client: strip(selected) })}
                 onEdit={() => setForm({ open: true, isNew: false, client: strip(selected) })}
                 onDelete={() => setToDelete(strip(selected))}
                 onBack={() => setMobileDetail(false)}
@@ -343,9 +390,34 @@ function Workspace() {
       <SettingsDialog
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
-        settings={settings}
+        settings={store.settings}
         shared={mode === 'remote'}
         onSave={async s => { setSettingsOpen(false); if (await store.saveSettings(s)) toast.success(mode === 'remote' ? 'Réglages enregistrés pour tous les postes' : 'Réglages enregistrés') }}
+      />
+      <NoteDialog
+        open={noteFor.open}
+        onOpenChange={o => setNoteFor(f => ({ ...f, open: o }))}
+        settings={settings}
+        site={site}
+        client={noteFor.client}
+        onEditMenu={() => setMenuOpen(true)}
+        onIssue={issueNote}
+      />
+      <NotesHistoryDialog
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        notes={notesStore.notes}
+        loading={notesStore.loading}
+        settings={settings}
+        onRefresh={() => { notesStore.refresh().catch(() => toast.error('Historique injoignable')) }}
+        onNew={() => { setHistoryOpen(false); setNoteFor({ open: true, client: null }) }}
+        onReprint={reprintNote}
+      />
+      <MenuDialog
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
+        menu={store.settings.menu}
+        onSave={async menu => { setMenuOpen(false); if (await store.saveSettings({ ...store.settings, menu })) toast.success(`Carte enregistrée (${menu.length} plats)`) }}
       />
       <AlertDialog open={!!toDelete} onOpenChange={o => !o && setToDelete(null)}>
         <AlertDialogContent>

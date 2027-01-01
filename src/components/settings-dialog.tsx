@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ExternalLink, ImageUp, Loader2, Printer, X } from 'lucide-react'
+import { ExternalLink, ImageUp, Loader2, Plus, Printer, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { PrinterError, cleanHost, openPrintTab, printEpos, printerOrigin } from '@/lib/epos'
@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Ticket } from '@/components/ticket'
-import { DEFAULT_SETTINGS, type Client, type Settings } from '@/lib/clients'
+import { DEFAULT_SETTINGS, forSite, newId, siteOf, type Client, type Settings, type Site } from '@/lib/clients'
 
 const SAMPLE: Client = {
   id: 'exemple', prenom: 'Camille', nom: 'Exemple', tel: '0612345678', email: '',
@@ -48,6 +48,13 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave, shared }:
   // hands us a new settings object and must not wipe what is being typed.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (open) { setS(settings); setPrinter(getPrinterConfig()) } }, [open])
+  const site = siteOf(s, printer.site)
+  const setSite = (patch: Partial<Site>) => setS(o => ({ ...o, sites: o.sites.map(x => (x.id === site.id ? { ...x, ...patch } : x)) }))
+  const addSite = () => {
+    const id = newId()
+    setS(o => ({ ...o, sites: [...o.sites, { id, name: 'Nouveau restaurant', lines: '', siret: '', tva: '' }] }))
+    setPrinter(p => ({ ...p, site: id }))
+  }
   // The printer is a per-device setting: keep it as soon as it changes, so the IP survives
   // a trip to the printer page even if Safari reloads this tab.
   useEffect(() => { if (open) setPrinterConfig({ ...printer, host: cleanHost(printer.host) }) }, [open, printer])
@@ -56,7 +63,7 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave, shared }:
     const tab = printer.transport === 'form' ? openPrintTab() : undefined
     setTesting(true)
     try {
-      const r = await printEpos(SAMPLE, 'Ticket de test', s, printer.host, tab)
+      const r = await printEpos(SAMPLE, 'Ticket de test', forSite(s, printer.site), printer.host, tab)
       if (r === 'printed') toast.success('Ticket de test imprimé')
       else toast.success('Ticket de test envoyé', { description: 'L\u2019imprimante ne confirme pas : vérifiez qu\u2019il est bien sorti.' })
     } catch (e) {
@@ -124,14 +131,39 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave, shared }:
                 </div>
               )}
             </fieldset>
-            <div className="grid gap-1.5">
-              <Label htmlFor="s-name">Nom affiché</Label>
-              <Input id="s-name" value={s.name} onChange={e => set('name', e.target.value)} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="s-lines">Lignes d'entête</Label>
-              <Textarea id="s-lines" value={s.lines} onChange={e => set('lines', e.target.value)} placeholder="Adresse, téléphone…" />
-            </div>
+            <fieldset className="grid gap-3 rounded-lg border p-3 pt-2">
+              <legend className="px-1 text-sm font-medium">Restaurant</legend>
+              <div className="grid gap-1.5">
+                <Label>Cet appareil imprime pour</Label>
+                <div className="flex gap-2">
+                  <Select value={site.id} onValueChange={v => setPrinter(p => ({ ...p, site: v }))}>
+                    <SelectTrigger className="flex-1"><SelectValue /></SelectTrigger>
+                    <SelectContent>{s.sites.map(x => <SelectItem key={x.id} value={x.id}>{x.name || 'Sans nom'}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <Button type="button" variant="outline" onClick={addSite}><Plus /> Ajouter</Button>
+                </div>
+                <p className="text-muted-foreground text-xs">Choix propre à cet appareil (Baan Thai 88 ou Baan Thai 2) : entête des tickets et des notes.</p>
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="s-name">Nom affiché</Label>
+                <Input id="s-name" value={site.name} onChange={e => setSite({ name: e.target.value })} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="s-lines">Lignes d'entête</Label>
+                <Textarea id="s-lines" value={site.lines} onChange={e => setSite({ lines: e.target.value })} placeholder="Adresse, téléphone…" />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="s-siret">SIRET</Label>
+                  <Input id="s-siret" inputMode="numeric" value={site.siret} onChange={e => setSite({ siret: e.target.value })} placeholder="14 chiffres" />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="s-tva">N° de TVA intracommunautaire</Label>
+                  <Input id="s-tva" value={site.tva} autoCapitalize="characters" onChange={e => setSite({ tva: e.target.value.toUpperCase() })} placeholder="FR…" />
+                </div>
+              </div>
+              <p className="text-muted-foreground text-xs">SIRET et n° de TVA figurent sur les notes de restaurant, pas sur le ticket client.</p>
+            </fieldset>
             <div className="grid gap-1.5">
               <Label htmlFor="s-footer">Pied de ticket</Label>
               <Textarea id="s-footer" value={s.footer} onChange={e => set('footer', e.target.value)} className="min-h-12" />
@@ -169,14 +201,18 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave, shared }:
           <div className="grid content-start justify-items-center gap-2">
             <span className="text-muted-foreground text-xs font-medium">Aperçu</span>
             <div className="bg-muted/60 rounded-lg p-3">
-              <div className="shadow-md"><Ticket client={SAMPLE} note="" settings={s} /></div>
+              <div className="shadow-md"><Ticket client={SAMPLE} note="" settings={forSite(s, printer.site)} /></div>
             </div>
           </div>
         </div>
         <DialogFooter className="items-center">
           <span className="text-muted-foreground mr-auto hidden text-[11px] sm:block">version {__APP_VERSION__}</span>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Annuler</Button>
-          <Button onClick={() => { setPrinterConfig({ ...printer, host: cleanHost(printer.host) }); onSave({ ...s, name: s.name.trim() || DEFAULT_SETTINGS.name, lines: s.lines.trim(), footer: s.footer.trim() }) }}>Enregistrer</Button>
+          <Button onClick={() => { setPrinterConfig({ ...printer, host: cleanHost(printer.host) }); onSave({
+            ...s,
+            sites: s.sites.map(x => ({ ...x, name: x.name.trim() || DEFAULT_SETTINGS.name, lines: x.lines.trim(), siret: x.siret.replace(/\s/g, ''), tva: x.tva.replace(/\s/g, '') })),
+            name: s.sites[0].name.trim() || DEFAULT_SETTINGS.name, lines: s.sites[0].lines.trim(), footer: s.footer.trim(),
+          }) }}>Enregistrer</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

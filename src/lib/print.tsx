@@ -2,7 +2,9 @@ import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { Ticket } from '@/components/ticket'
 import type { Client, Settings } from './clients'
-import { PrinterError, openPrintTab, printEpos } from './epos'
+import { PrinterError, openPrintTab, printCanvasEpos, printEpos } from './epos'
+import type { Note } from './notes'
+import { renderNoteCanvas } from './ticket-raster'
 import { getPrinterConfig, setPrinterConfig } from './printer-config'
 
 let root: Root | null = null
@@ -30,6 +32,11 @@ async function printWithBrowser(client: Client, note: string, settings: Settings
   )
   const w = settings.width === '58' ? 58 : 80
   const h = Math.ceil((el.getBoundingClientRect().height * 25.4) / 96) + 2
+  setPageSize(w, h)
+  window.print()
+}
+
+function setPageSize(w: number, h: number) {
   let style = document.getElementById('print-page-size')
   if (!style) {
     style = document.createElement('style')
@@ -37,7 +44,6 @@ async function printWithBrowser(client: Client, note: string, settings: Settings
     document.head.appendChild(style)
   }
   style.textContent = `@media print { @page { size: ${w}mm ${h}mm; margin: 0; } }`
-  window.print()
 }
 
 /**
@@ -47,12 +53,27 @@ async function printWithBrowser(client: Client, note: string, settings: Settings
  * Renvoie le mode utilisé ; lève une PrinterError si l'imprimante réseau refuse ou ne répond pas.
  */
 export async function printTicket(client: Client, note: string, settings: Settings) {
+  return printVia(
+    tab => printEpos(client, note, settings, getPrinterConfig().host, tab),
+    () => printWithBrowser(client, note, settings),
+  )
+}
+
+/** Imprime une note de restaurant (ou son duplicata), dessinée comme une image. */
+export async function printNote(n: Note, settings: Settings, duplicate = false) {
+  return printVia(
+    async tab => printCanvasEpos(await renderNoteCanvas(n, settings, duplicate), getPrinterConfig().host, tab),
+    async () => printImage((await renderNoteCanvas(n, settings, duplicate)).toDataURL('image/png'), settings),
+  )
+}
+
+async function printVia(epos: (tab?: Window | null) => Promise<unknown>, browser: () => Promise<void>) {
   const cfg = getPrinterConfig()
   if (cfg.mode === 'epos') {
     // Onglet ouvert avant tout await : sinon Safari le bloque.
     const tab = cfg.transport === 'form' ? openPrintTab() : undefined
     try {
-      await printEpos(client, note, settings, cfg.host, tab)
+      await epos(tab)
     } catch (e) {
       tab?.close()
       if (e instanceof PrinterError && e.kind === 'blocked') {
@@ -63,6 +84,17 @@ export async function printTicket(client: Client, note: string, settings: Settin
     }
     return 'epos' as const
   }
-  await printWithBrowser(client, note, settings)
+  await browser()
   return 'browser' as const
+}
+
+/** Fenêtre d'impression pour une image de ticket, à la largeur du rouleau. */
+async function printImage(src: string, settings: Settings) {
+  const el = host()
+  const w = settings.width === '58' ? 58 : 80
+  const inner = settings.width === '58' ? 48 : 72
+  flushSync(() => root!.render(<div style={{ width: `${w}mm`, display: 'flex', justifyContent: 'center' }}><img src={src} alt="" style={{ width: `${inner}mm`, display: 'block' }} /></div>))
+  await Promise.all([...el.querySelectorAll('img')].map(i => (i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r }))))
+  setPageSize(w, Math.ceil((el.getBoundingClientRect().height * 25.4) / 96) + 2)
+  window.print()
 }

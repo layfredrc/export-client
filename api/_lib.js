@@ -22,6 +22,11 @@ export function db() {
       updated_at timestamptz not null default now()
     );
     create table if not exists settings (id int primary key default 1, data jsonb not null);
+    create table if not exists notes (
+      id text primary key, site text not null, year int not null, seq int not null,
+      number text not null, created timestamptz not null default now(), data jsonb not null,
+      unique (site, year, seq)
+    );
   `).catch(e => { ready = null; throw e; });
   return ready.then(() => pool);
 }

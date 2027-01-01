@@ -5,9 +5,18 @@ export type Field = (typeof FIELDS)[number]
 
 export type Client = { id: string; cree?: string } & Record<Field, string>
 
+/** Un restaurant : son entête et ses mentions légales (SIRET, n° de TVA) pour les notes. */
+export type Site = { id: string; name: string; lines: string; siret: string; tva: string }
+
+/** Un plat ou une boisson de la carte, prix TTC en euros, taux de TVA en %. */
+export type MenuItem = { id: string; name: string; price: number; rate: number; cat: string }
+
 export type Settings = {
+  /** Entête du premier établissement (gardé pour les anciens postes ; voir sites). */
   name: string
   lines: string
+  sites: Site[]
+  menu: MenuItem[]
   footer: string
   width: '80' | '58'
   font: '10' | '12' | '14'
@@ -18,6 +27,8 @@ export type Settings = {
 export const DEFAULT_SETTINGS: Settings = {
   name: 'Baan Thai 88',
   lines: '33 av. du Général de Gaulle\n77610 Fontenay-Trésigny',
+  sites: [],
+  menu: [],
   footer: 'Merci et bon appétit !',
   width: '80',
   font: '12',
@@ -29,7 +40,18 @@ export function withDefaults(s?: Partial<Settings> | null): Settings {
   const o = { ...DEFAULT_SETTINGS, ...(s ?? {}) }
   if (!o.name) o.name = DEFAULT_SETTINGS.name
   if (o.logo === 'logo.png') o.logo = '/logo.png'
+  if (!Array.isArray(o.sites) || !o.sites.length) o.sites = [{ id: 'bt88', name: o.name, lines: o.lines, siret: '', tva: '' }]
+  if (!Array.isArray(o.menu)) o.menu = []
   return o
+}
+
+/** L'établissement de cet appareil (le premier si l'id est inconnu). */
+export const siteOf = (s: Settings, id?: string) => s.sites.find(x => x.id === id) ?? s.sites[0]
+
+/** Réglages vus depuis cet appareil : l'entête du ticket est celle de son établissement. */
+export function forSite(s: Settings, id?: string): Settings {
+  const site = siteOf(s, id)
+  return site ? { ...s, name: site.name, lines: site.lines } : s
 }
 
 export const emptyClient = (id = newId()): Client => ({

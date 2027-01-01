@@ -1,4 +1,5 @@
-import type { Client, Settings } from './clients'
+import type { Client, Settings, Site } from './clients'
+import type { Note, NoteDraft } from './notes'
 
 export class ApiError extends Error {
   constructor(message: string, public status: number, public fromServer: boolean) { super(message) }
@@ -30,4 +31,6 @@ export const api = {
   remove: (id: string) => call('DELETE', 'clients?id=' + encodeURIComponent(id)),
   importAll: (mode: 'replace' | 'merge', clients: Client[]) => call<{ count: number }>('POST', 'import', { mode, clients }),
   saveSettings: (s: Settings) => call('PUT', 'settings', s),
+  notes: () => call<{ notes: Note[] }>('GET', 'notes?limit=300'),
+  createNote: (id: string, site: Site, note: NoteDraft) => call<Note>('POST', 'notes', { id, site, note }),
 }

@@ -16,6 +16,17 @@ Aucun fichier client ne doit être ajouté à ce dépôt (`*.csv` est ignoré).
 - `Ctrl+Entrée` imprime depuis la note du ticket ; `n` crée un nouveau client ; `Échap` efface la recherche.
 - À la première impression, choisir l'imprimante Epson dans « Destination », **Marges : aucune**, mise à l'échelle 100 %.
 
+## Notes de restaurant (fiches repas)
+
+Menu ☰ → **Nouvelle note / fiche repas**, ou bouton **Note** sur la fiche d'un client.
+
+- **Détaillée** : les plats de la carte en tuiles, rangés par catégorie ; un toucher ajoute le plat (ou une unité de plus).
+- **Fiche repas** : sans détail, le montant du repas (TVA 10 %) et celui de l'alcool (TVA 20 %) sur deux lignes, avec le nombre de couverts.
+- Sur la note : SIRET et n° de TVA du restaurant, numéro à la suite, date du repas, total TTC, HT et TVA par taux, client (ou un espace pour qu'il l'écrive lui-même, admis sous 150 € HT).
+- La carte se colle ou s'importe une fois (menu ☰ → **Carte & TVA**) : `Nom ; Prix TTC ; TVA ; Catégorie`.
+- Les notes émises ne se modifient pas ; **Notes émises** permet de réimprimer un duplicata.
+- Taux par défaut (à faire valider par le comptable) : 10 % repas et boissons sans alcool sur place, 20 % alcool, 5,5 % à emporter en consommation différée.
+
 ## Sur iPad
 
 - Ouvrir le site dans Safari → bouton Partager → **Sur l'écran d'accueil** : l'appli s'ouvre en plein écran avec l'icône Baan Thai.
@@ -60,4 +71,6 @@ Toutes les routes demandent l'en-tête `x-app-password`.
 | `PUT /api/clients` | crée ou met à jour un client |
 | `DELETE /api/clients?id=…` | supprime un client |
 | `POST /api/import` | `{ mode: "replace" \| "merge", clients }` |
-| `PUT /api/settings` | enregistre l'entête et les réglages du ticket |
+| `PUT /api/settings` | enregistre l'entête, les restaurants, la carte et les réglages du ticket |
+| `GET /api/notes` | dernières notes émises |
+| `POST /api/notes` | `{ id, site, note }` : émet une note, numéro attribué à la suite (par restaurant et par année) |
