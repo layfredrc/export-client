@@ -1,6 +1,6 @@
 // Dessine le ticket point par point pour une imprimante thermique (203 dpi = 8 points/mm),
 // puis le convertit en image noir et blanc au format raster d'Epson (1 bit par point).
-import { cityLine, formatPhone, fullName, type Client, type Settings } from './clients'
+import { cityLine, formatPhone, fullName, printLogoOf, type Client, type Settings } from './clients'
 import { frDate, money, rateCodes, rateLabel, totals, type Note } from './notes'
 
 const DOTS_PER_MM = 8
@@ -95,7 +95,7 @@ export async function renderNoteCanvas(n: Note, s: Settings, duplicate = false):
   const base = baseSize(s)
   const small = base * 0.85
   const legal = [n.site.siret && `SIRET ${n.site.siret}`, n.site.tva && `TVA ${n.site.tva}`].filter(Boolean) as string[]
-  const blocks = await headerBlocks({ ...s, name: n.site.name, lines: n.site.lines }, base, legal)
+  const blocks = await headerBlocks({ ...s, name: n.site.name, lines: n.site.lines, logo: printLogoOf(s, n.site.id) }, base, legal)
   blocks.push({ kind: 'dash', gap: 2 * DOTS_PER_MM })
   blocks.push({ kind: 'text', text: `NOTE N° ${n.number}`, size: base * 1.25, bold: true, align: 'center', gap: 4 })
   if (duplicate) blocks.push({ kind: 'text', text: 'DUPLICATA', size: base, bold: true, align: 'center', gap: 4 })

@@ -36,8 +36,8 @@ export const DEFAULT_SETTINGS: Settings = {
   date: true,
 }
 
-const KNOWN_SITES: Site[] = [
-  { id: 'bt88', name: 'Baan Thai 88', lines: '', siret: '90949684600017', tva: 'FR54909496846' },
+export const KNOWN_SITES: Site[] = [
+  { id: 'bt88', name: 'Baan Thai 88', lines: DEFAULT_SETTINGS.lines, siret: '90949684600017', tva: 'FR54909496846' },
   { id: 'bt2', name: 'Baan Thai 2', lines: '10 rue Édouard Buffard\n77144 Montevrain\nTél. 01 60 97 75 10', siret: '93332005300012', tva: 'FR75933320053' },
 ]
 
@@ -60,10 +60,21 @@ export function withDefaults(s?: Partial<Settings> | null): Settings {
 /** L'établissement de cet appareil (le premier si l'id est inconnu). */
 export const siteOf = (s: Settings, id?: string) => s.sites.find(x => x.id === id) ?? s.sites[0]
 
+/** Logos de chaque restaurant : en couleur pour l'écran, en noir et blanc pour l'imprimante. */
+const BRANDS: Record<string, { avatar: string; print: string }> = {
+  bt88: { avatar: '/brand-logo.png', print: '/logo.png' },
+  bt2: { avatar: '/brand-logo-bt2.png', print: '/logo-bt2.png' },
+}
+export const avatarOf = (id?: string) => BRANDS[id ?? '']?.avatar ?? BRANDS.bt88.avatar
+
+/** Logo imprimé pour un restaurant : le sien, sauf si un autre logo a été choisi dans les réglages. */
+export const printLogoOf = (s: Settings, id?: string) =>
+  s.logo === DEFAULT_SETTINGS.logo ? BRANDS[id ?? '']?.print ?? s.logo : s.logo
+
 /** Réglages vus depuis cet appareil : l'entête du ticket est celle de son établissement. */
 export function forSite(s: Settings, id?: string): Settings {
   const site = siteOf(s, id)
-  return site ? { ...s, name: site.name, lines: site.lines } : s
+  return site ? { ...s, name: site.name, lines: site.lines, logo: printLogoOf(s, site.id) } : s
 }
 
 export const emptyClient = (id = newId()): Client => ({

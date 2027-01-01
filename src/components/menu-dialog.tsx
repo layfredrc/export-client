@@ -1,55 +1,34 @@
-import { useEffect, useMemo, useState } from 'react'
-import { BookOpen, ClipboardPaste, Plus, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import { newId, type MenuItem } from '@/lib/clients'
-import { decode } from '@/lib/csv'
-import { fetchDefaultMenu, parseMenu } from '@/lib/notes'
+import { fetchDefaultMenu } from '@/lib/notes'
 
 type Props = { open: boolean; onOpenChange: (o: boolean) => void; menu: MenuItem[]; onSave: (m: MenuItem[]) => void }
-
-const EXAMPLE = `Nems au poulet;6,50;10;Entrées
-Pad thaï crevettes;14,90;10;Plats
-Riz gluant;3,50;10;Accompagnements
-Singha 33 cl;5,00;20;Bières
-Verre de vin rouge;5,50;20;Vins`
 
 /** La carte partagée par les postes : nom, prix TTC, TVA et catégorie de chaque plat. */
 export function MenuDialog({ open, onOpenChange, menu, onSave }: Props) {
   const [items, setItems] = useState<MenuItem[]>(menu)
-  const [paste, setPaste] = useState('')
-  const [showPaste, setShowPaste] = useState(false)
   useEffect(() => {
     if (!open) return
-    setItems(menu); setPaste(''); setShowPaste(false)
-    if (!menu.length) fetchDefaultMenu().then(setItems).catch(() => setShowPaste(true))
+    setItems(menu)
+    if (!menu.length) fetchDefaultMenu().then(setItems).catch(() => {})
   }, [open, menu])
 
   const cats = useMemo(() => [...new Set(items.map(i => i.cat.trim()).filter(Boolean))], [items])
+  const listRef = useRef<HTMLDivElement>(null)
+  // Ajouté en fin de carte (l'ordre des catégories suit la carte), puis on y descend et on tape le nom.
+  const addDish = () => {
+    setItems(list => [...list, { id: newId(), name: '', price: 0, rate: 10, cat: cats.at(-1) ?? '' }])
+    requestAnimationFrame(() => {
+      const el = listRef.current; if (!el) return
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+      el.querySelector<HTMLInputElement>('tbody tr:last-child input')?.focus()
+    })
+  }
   const set = (id: string, patch: Partial<MenuItem>) => setItems(list => list.map(i => (i.id === id ? { ...i, ...patch } : i)))
-
-  const importText = (text: string, replace: boolean) => {
-    const parsed = parseMenu(text, newId)
-    if (!parsed.length) { toast.error('Aucun plat reconnu', { description: 'Une ligne par plat : Nom ; Prix ; TVA ; Catégorie' }); return }
-    setItems(list => (replace ? parsed : [...list, ...parsed]))
-    setPaste(''); setShowPaste(false)
-    toast.success(`${parsed.length} plat${parsed.length > 1 ? 's' : ''} ajouté${parsed.length > 1 ? 's' : ''}`, { description: `dont ${parsed.filter(p => p.rate === 20).length} à 20 % (alcool). Vérifiez les taux.` })
-  }
-
-  /** Carte Baan Thai (la même dans les deux restaurants), servie avec l'appli. */
-  const loadDefault = async () => {
-    if (items.length && !confirm('Remettre la carte Baan Thai d’origine ? Vos modifications seront remplacées.')) return
-    try { setItems(await fetchDefaultMenu()); toast.success('Carte Baan Thai chargée') } catch { toast.error('Carte introuvable') }
-  }
-
-  const onFile = async (f?: File) => {
-    if (!f) return
-    importText(decode(await f.arrayBuffer()), items.length === 0)
-  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -63,28 +42,12 @@ export function MenuDialog({ open, onOpenChange, menu, onSave }: Props) {
         </DialogHeader>
 
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={loadDefault}><BookOpen /> Carte Baan Thai d’origine</Button>
-          <Button variant="outline" size="sm" onClick={() => setShowPaste(v => !v)}><ClipboardPaste /> Coller une carte</Button>
-          <Button variant="outline" size="sm" asChild>
-            <label className="cursor-pointer">Fichier CSV / texte<input type="file" accept=".csv,.txt,text/csv,text/plain" className="hidden" onChange={e => onFile(e.target.files?.[0])} /></label>
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setItems(list => [...list, { id: newId(), name: '', price: 0, rate: 10, cat: cats.at(-1) ?? '' }])}><Plus /> Ajouter un plat</Button>
+          <Button variant="outline" size="sm" onClick={addDish}><Plus /> Ajouter un plat</Button>
           <span className="text-muted-foreground ml-auto self-center text-xs">{items.length} plats · {cats.length} catégories</span>
         </div>
 
-        {showPaste && (
-          <div className="grid gap-2 rounded-lg border p-3">
-            <Label htmlFor="m-paste">Une ligne par plat : Nom ; Prix ; TVA ; Catégorie (TVA et catégorie facultatives)</Label>
-            <Textarea id="m-paste" rows={6} value={paste} onChange={e => setPaste(e.target.value)} placeholder={EXAMPLE} className="font-mono text-xs" />
-            <div className="flex gap-2">
-              <Button size="sm" onClick={() => importText(paste, false)} disabled={!paste.trim()}>Ajouter à la carte</Button>
-              {items.length > 0 && <Button size="sm" variant="outline" onClick={() => importText(paste, true)} disabled={!paste.trim()}>Remplacer la carte</Button>}
-            </div>
-          </div>
-        )}
-
         <datalist id="menu-cats">{cats.map(c => <option key={c} value={c} />)}</datalist>
-        <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border">
+        <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto rounded-lg border">
           {items.length ? (
             <table className="w-full text-sm">
               <thead className="bg-muted/60 text-muted-foreground sticky top-0 text-left text-xs">
@@ -115,7 +78,7 @@ export function MenuDialog({ open, onOpenChange, menu, onSave }: Props) {
               </tbody>
             </table>
           ) : (
-            <p className="text-muted-foreground p-6 text-center text-sm">Carte vide : collez-la ci-dessus ou importez un fichier.</p>
+            <p className="text-muted-foreground p-6 text-center text-sm">Carte vide : touchez « Ajouter un plat ».</p>
           )}
         </div>
 

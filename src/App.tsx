@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  BookOpen, Cloud, CloudAlert, Download, History, ReceiptText, FileUp, HardDrive, Loader2, LogOut, Menu, Plus, Search, Settings2, Upload, X,
+  BookOpen, Check, Cloud, Store, CloudAlert, Download, History, ReceiptText, FileUp, HardDrive, Loader2, LogOut, Menu, Plus, Search, Settings2, Upload, X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
 import { Badge } from '@/components/ui/badge'
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
@@ -28,11 +28,13 @@ import { money, totals, type Note, type NoteDraft } from '@/lib/notes'
 import { LoginScreen } from '@/components/login-screen'
 import { Ticket } from '@/components/ticket'
 import { useStore } from '@/hooks/use-store'
-import { digits, emptyClient, forSite, fullName, search, siteOf, strip, type Client, type Indexed } from '@/lib/clients'
+import { avatarOf, digits, emptyClient, forSite, fullName, search, siteOf, strip, type Client, type Indexed } from '@/lib/clients'
+import { SitePicker } from '@/components/site-picker'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { toCSV } from '@/lib/csv'
 import { printNote, printTicket } from '@/lib/print'
 import { PrinterError, printerOrigin } from '@/lib/epos'
-import { getPrinterConfig, usePrinterConfig } from '@/lib/printer-config'
+import { getPrinterConfig, setPrinterConfig, usePrinterConfig } from '@/lib/printer-config'
 import { cn } from '@/lib/utils'
 
 export default function App() {
@@ -45,7 +47,36 @@ export default function App() {
       </div>
     )
   }
-  return <Workspace />
+  return <SiteGate />
+}
+
+/** L'appareil doit savoir pour quel restaurant il travaille (choisi une fois, à la connexion). */
+function SiteGate() {
+  const { settings } = useStore()
+  const printer = usePrinterConfig()
+  useSiteIcon(printer.site)
+  if (printer.site && settings.sites.some(s => s.id === printer.site)) return <Workspace />
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-[radial-gradient(ellipse_at_top,var(--gold-soft),transparent_60%)] p-4">
+      <Card className="w-full max-w-md">
+        <CardHeader className="text-center">
+          <CardTitle className="text-xl">Quel restaurant ?</CardTitle>
+          <CardDescription>Choisi une fois pour cet iPad : entête, logo et notes de ce restaurant. Modifiable ensuite dans le menu.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <SitePicker sites={settings.sites} value={printer.site} onChange={id => setPrinterConfig({ ...getPrinterConfig(), site: id })} />
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+/** Icône de l'onglet aux couleurs du restaurant choisi. */
+function useSiteIcon(site?: string) {
+  useEffect(() => {
+    const href = avatarOf(site)
+    document.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="apple-touch-icon"]').forEach(l => { l.href = href })
+  }, [site])
 }
 
 function SyncBadge() {
@@ -73,6 +104,8 @@ function Workspace() {
   const settings = useMemo(() => forSite(store.settings, printer.site), [store.settings, printer.site])
   const site = siteOf(store.settings, printer.site)
   const notesStore = useNotes()
+  // Chaque restaurant ne voit que ses propres notes (numérotation séparée).
+  const siteNotes = useMemo(() => notesStore.notes.filter(n => n.site.id === site.id), [notesStore.notes, site.id])
   const [noteFor, setNoteFor] = useState<{ open: boolean; client: Client | null }>({ open: false, client: null })
   const [historyOpen, setHistoryOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -244,7 +277,7 @@ function Workspace() {
   return (
     <div className="flex h-dvh flex-col">
       <header className="bg-card flex items-center gap-3 border-b px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] sm:px-4">
-        <img src="/brand-logo.png" alt="Baan Thai" className="size-11 rounded-xl shadow-sm" />
+        <img src={avatarOf(site.id)} alt="" className="size-11 rounded-xl shadow-sm" />
         <div className="mr-auto min-w-0">
           <h1 className="truncate leading-tight font-semibold">{settings.name || 'Répertoire clients'}</h1>
           <p className="text-muted-foreground text-xs">{clients.length} clients</p>
@@ -256,7 +289,15 @@ function Workspace() {
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="icon" aria-label="Menu"><Menu /></Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-60">
+          <DropdownMenuContent align="end" className="w-64">
+            <DropdownMenuLabel className="text-muted-foreground flex items-center gap-2 text-xs font-normal"><Store className="size-3.5" /> Restaurant de cet iPad</DropdownMenuLabel>
+            {store.settings.sites.map(s => (
+              <DropdownMenuItem key={s.id} onSelect={() => { if (s.id !== site.id) { setPrinterConfig({ ...getPrinterConfig(), site: s.id }); toast.success(`Vous êtes sur ${s.name}`) } }}>
+                <img src={avatarOf(s.id)} alt="" className="size-6 rounded-md" /> {s.name}
+                {s.id === site.id && <Check className="ml-auto" />}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => setNoteFor({ open: true, client: null })}><ReceiptText /> Nouvelle note / fiche repas</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setHistoryOpen(true)}><History /> Notes émises</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setMenuOpen(true)}><BookOpen /> Carte &amp; TVA</DropdownMenuItem>
@@ -406,7 +447,7 @@ function Workspace() {
       <NotesHistoryDialog
         open={historyOpen}
         onOpenChange={setHistoryOpen}
-        notes={notesStore.notes}
+        notes={siteNotes}
         loading={notesStore.loading}
         settings={settings}
         onRefresh={() => { notesStore.refresh().catch(() => toast.error('Historique injoignable')) }}
