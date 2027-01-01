@@ -166,7 +166,8 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave, shared }:
             </div>
           </div>
         </div>
-        <DialogFooter>
+        <DialogFooter className="items-center">
+          <span className="text-muted-foreground mr-auto hidden text-[11px] sm:block">version {__APP_VERSION__}</span>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Annuler</Button>
           <Button onClick={() => { setPrinterConfig({ ...printer, host: cleanHost(printer.host) }); onSave({ ...s, name: s.name.trim() || DEFAULT_SETTINGS.name, lines: s.lines.trim(), footer: s.footer.trim() }) }}>Enregistrer</Button>
         </DialogFooter>

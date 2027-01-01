@@ -27,5 +27,6 @@ function apiRoutes(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), apiRoutes()],
+  define: { __APP_VERSION__: JSON.stringify((process.env.VERCEL_GIT_COMMIT_SHA || 'dev').slice(0, 7)) },
   resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
 })

@@ -72,7 +72,7 @@ export async function sendEpos(host: string, xml: string, timeoutMs = 15000) {
     // sends no CORS headers). Send the job as a "simple" request the browser lets through
     // without asking the printer first; we just can't read whether it printed.
     if (await sendBlind(url, xml)) return 'sent' as const
-    throw new PrinterError('Imprimante injoignable.', 'unreachable')
+    throw new PrinterError('Safari refuse la connexion à l\u2019imprimante.', 'unreachable')
   } finally {
     clearTimeout(t)
   }
